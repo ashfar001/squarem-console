@@ -1,0 +1,32 @@
+from rest_framework import serializers
+
+from .models import Assignment, Project, Task
+from .usage import project_used_seconds
+
+
+class TaskSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Task
+        fields = ['id', 'project', 'title', 'status', 'allocated_hours']
+
+
+class AssignmentSerializer(serializers.ModelSerializer):
+    worker_name = serializers.CharField(source='worker.name', read_only=True)
+
+    class Meta:
+        model = Assignment
+        fields = ['id', 'project', 'worker', 'worker_name', 'allocated_hours']
+
+
+class ProjectSerializer(serializers.ModelSerializer):
+    tasks = TaskSerializer(many=True, read_only=True)
+    assignments = AssignmentSerializer(many=True, read_only=True)
+    used_seconds = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Project
+        fields = ['id', 'code', 'name', 'client', 'total_hours', 'overrun_mode', 'folder_template',
+                  'main_file', 'active', 'tasks', 'assignments', 'used_seconds']
+
+    def get_used_seconds(self, obj):
+        return project_used_seconds(obj.id)

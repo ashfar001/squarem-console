@@ -69,3 +69,21 @@ The environment variable `MOCK_API=true` or `--dart-define=MOCK_API=true` forces
 Data is stored in `%ProgramData%\ConsultAgent\data\agent.sqlite` and logs in `%ProgramData%\ConsultAgent\logs`. Both fall back to `%LOCALAPPDATA%\ConsultAgent` when ProgramData isn't writable.
 
 Deployment steps (standard user accounts, Group Policy, scheduled tasks) are added in phase 6.
+
+## Backend and web (Django + React)
+
+| Folder     | What                                                         |
+|------------|--------------------------------------------------------------|
+| `backend/` | Django + DRF: agent API (`/agent/*`) and manager API (`/api/*`) |
+| `web/`     | React + Vite manager console                                 |
+
+```sh
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python manage.py migrate && .venv/bin/python manage.py seed_demo
+.venv/bin/python manage.py runserver          # http://127.0.0.1:8000
+.venv/bin/python manage.py test
+
+cd web && npm install && npm run dev          # http://localhost:5173, proxies /api to :8000
+```
+
+Demo data: web login **admin / admin1234**; agent login **EMP001 / 1234** on device `demo-device` (pre-approved). New agent PCs register as *pending* and must be approved on the Devices page. File uploads are stored under `backend/media/` via a PUT endpoint that stands in for presigned S3 URLs.
