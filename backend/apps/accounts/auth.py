@@ -1,7 +1,7 @@
 from rest_framework import exceptions
-from rest_framework.authentication import BaseAuthentication, TokenAuthentication
+from rest_framework.authentication import BaseAuthentication
 
-from .models import AgentToken
+from .models import AgentToken, StaffToken
 
 
 class AgentTokenAuthentication(BaseAuthentication):
@@ -20,6 +20,32 @@ class AgentTokenAuthentication(BaseAuthentication):
         request.agent_device = token.device
         return token.worker, token
 
+    def authenticate_header(self, request):
+        return 'Bearer'
 
-class StaffTokenAuthentication(TokenAuthentication):
+
+class StaffTokenAuthentication(BaseAuthentication):
+    """`Authorization: Token <key>` issued by POST /api/auth/login (D2).
+
+    Unknown, deleted or expired keys all answer 401 `{"detail": "Token expired"}`.
+    """
+
     keyword = 'Token'
+
+    def authenticate(self, request):
+        header = request.headers.get('Authorization', '')
+        prefix = self.keyword + ' '
+        if not header.startswith(prefix):
+            return None
+        key = header[len(prefix):].strip()
+        if not key:
+            raise exceptions.AuthenticationFailed('Invalid token header')
+        token = StaffToken.objects.select_related('worker').filter(key=key).first()
+        if token is None or token.is_expired:
+            raise exceptions.AuthenticationFailed('Token expired')
+        if not token.worker.is_active:
+            raise exceptions.AuthenticationFailed('Inactive')
+        return token.worker, token
+
+    def authenticate_header(self, request):
+        return self.keyword

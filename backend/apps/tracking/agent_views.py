@@ -67,6 +67,20 @@ class StopSessionView(AgentView):
         return Response({})
 
 
+def overtime_secs(apps) -> int:
+    """Sum of `apps` values whose key starts with `overtime:` (D3). `apps` itself is stored unchanged."""
+    if not isinstance(apps, dict):
+        return 0
+    total = 0
+    for k, v in apps.items():
+        if isinstance(k, str) and k.startswith('overtime:'):
+            try:
+                total += max(int(v), 0)
+            except (TypeError, ValueError):
+                pass
+    return total
+
+
 class HeartbeatsView(AgentView):
     @transaction.atomic
     def post(self, request):
@@ -78,7 +92,7 @@ class HeartbeatsView(AgentView):
                 client_id=h['client_id'],
                 defaults=dict(session=s, from_at=parse_datetime(h['from']), to_at=parse_datetime(h['to']),
                               active_secs=h.get('active_secs', 0), idle_secs=h.get('idle_secs', 0),
-                              apps=h.get('apps', {})),
+                              apps=h.get('apps', {}), overtime_secs=overtime_secs(h.get('apps', {}))),
             )
             last = s
         if last is None:

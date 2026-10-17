@@ -16,6 +16,8 @@ class Project(models.Model):
     main_file = models.CharField(max_length=500, blank=True)
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    managers = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='managed_projects',
+                                      limit_choices_to={'role': 'manager'})
 
     class Meta:
         ordering = ['code']

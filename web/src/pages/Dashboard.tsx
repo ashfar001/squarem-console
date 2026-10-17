@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { hours, type Dashboard } from '../api'
 import { useFetch } from '../useFetch'
 
@@ -14,6 +15,7 @@ export default function DashboardPage() {
     <>
       <h2>Dashboard</h2>
       <div className="tiles">
+        <Link className="card tile tile-link" to="/live"><strong>Live board</strong><span className="muted">See who is working now</span></Link>
         {tiles.map(([label, value]) => (
           <div className="card tile" key={label}><strong>{value}</strong><span className="muted">{label}</span></div>
         ))}

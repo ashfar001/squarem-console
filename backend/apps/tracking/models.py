@@ -26,6 +26,7 @@ class Heartbeat(models.Model):
     to_at = models.DateTimeField()
     active_secs = models.PositiveIntegerField(default=0)
     idle_secs = models.PositiveIntegerField(default=0)
+    overtime_secs = models.PositiveIntegerField(default=0)
     apps = models.JSONField(default=dict, blank=True)
 
 

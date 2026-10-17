@@ -60,3 +60,32 @@ class AgentToken(models.Model):
     worker = models.ForeignKey(Worker, on_delete=models.CASCADE, related_name='agent_tokens')
     device = models.ForeignKey(Device, on_delete=models.CASCADE, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+def _new_staff_key():
+    import secrets
+    return secrets.token_hex(20)
+
+
+STAFF_TOKEN_LIFETIME_HOURS = 12
+
+
+class StaffToken(models.Model):
+    """Web console token: `Authorization: Token <key>`, valid 12 h from login, no sliding (D2)."""
+
+    key = models.CharField(max_length=40, primary_key=True, default=_new_staff_key)
+    worker = models.ForeignKey(Worker, on_delete=models.CASCADE, related_name='staff_tokens')
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    def save(self, *args, **kwargs):
+        if self.expires_at is None:
+            from datetime import timedelta
+            from django.utils import timezone
+            self.expires_at = timezone.now() + timedelta(hours=STAFF_TOKEN_LIFETIME_HOURS)
+        super().save(*args, **kwargs)
+
+    @property
+    def is_expired(self) -> bool:
+        from django.utils import timezone
+        return self.expires_at <= timezone.now()

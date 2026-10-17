@@ -86,4 +86,38 @@ cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cd web && npm install && npm run dev          # http://localhost:5173, proxies /api to :8000
 ```
 
-Demo data: web login **admin / admin1234**; agent login **EMP001 / 1234** on device `demo-device` (pre-approved). New agent PCs register as *pending* and must be approved on the Devices page. File uploads are stored under `backend/media/` via a PUT endpoint that stands in for presigned S3 URLs.
+### Accounts (after `seed_demo`)
+
+| Who | Login | Sees |
+| --- | --- | --- |
+| Admin | web **admin / admin1234** | everything; manages workers, devices, projects and project managers |
+| Manager | web **manager1 / manager1234** | only `P-001` (the project they manage), its workers and their sessions, reports, events and files |
+| Workers | agent **EMP001 / 1234** (on `P-001`), **EMP002 / 1234** (on `P-002`), device `demo-device` (pre-approved) | agent only; staff tokens for workers get 403 on `/api/*` |
+
+New agent PCs register as *pending* and must be approved on the Devices page (admin).
+
+### URLs
+
+| URL | What |
+| --- | --- |
+| `/agent/*` | agent API (`Authorization: Bearer <token>` from `POST /agent/login`) |
+| `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` | staff login (`Authorization: Token <key>`, 12 h, no sliding; login throttled to 10/min per IP) |
+| `/api/live` | live board: open sessions, `active` / `idle` / `offline` (no heartbeat for 3 min), break state |
+| `/api/hours?from=&to=&group=day\|worker\|project`, `/api/hours.csv` | hours report (range up to 92 days); overtime and breaks shown apart from project time |
+| `/api/alerts` | admin exits, unclean sessions, agent restarts, overruns |
+| `/api/files/?project=`, `/api/files/versions/<id>/download` | file browser and authenticated download |
+| `/admin/` | Django admin |
+
+File uploads are stored under `backend/media/` via a PUT endpoint that stands in for presigned S3 URLs (cap 200 MB, 413 above). `/media/` is served only when `DEBUG` is on; otherwise files are reachable only through the authenticated download endpoints.
+
+### Settings
+
+| Setting | Where | Notes |
+| --- | --- | --- |
+| `DEBUG` | `backend/config/settings.py` | `True` in the repo. Set `False` outside development: this also stops `/media/` being served. |
+| `SECRET_KEY` | `backend/config/settings.py` | The repo value is an insecure development key; replace it for any shared server. |
+| `ALLOWED_HOSTS` | `backend/config/settings.py` | Empty in the repo (localhost only while `DEBUG`). List the server host name(s) when `DEBUG` is off. |
+| `CORS_ALLOWED_ORIGINS` | `backend/config/settings.py` | The Vite dev server origins. |
+| `api_base_url` | agent `config.json` | Backend root the agent calls, e.g. `http://server:8000/` (the client appends `agent/...`). Real mode needs `mock_api: false` and no `MOCK_API=true` define. |
+
+These Django settings are plain constants in `settings.py` today; they are not read from environment variables yet.

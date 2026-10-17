@@ -1,13 +1,16 @@
+from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Device
 from apps.projects.models import Assignment, Project, Task
 from apps.accounts.models import Worker
+from apps.tracking.models import Heartbeat
 
 
 class AgentFlowTest(TestCase):
     def setUp(self):
+        cache.clear()  # login throttle history
         self.w = Worker.objects.create(username='e1', name='E', employee_id='EMP001')
         self.w.set_pin('1234'); self.w.save()
         self.p = Project.objects.create(code='P1', name='P', total_hours=10)
@@ -51,3 +54,15 @@ class AgentFlowTest(TestCase):
             v = self.c.post('/agent/files/confirm', {'upload_id': u['upload_id'], 'note': 'n'}, format='json').json()
             self.assertEqual(v['version'], i)
         self.assertEqual(len(self.c.get(f'/agent/projects/{self.p.id}/files').json()), 1)
+
+    def test_overtime_ingest(self):
+        self.login()
+        sid = self.c.post('/agent/sessions/start', {'client_id': 's2', 'project_id': self.p.id, 'kind': 'overtime',
+                          'started_at': '2026-10-17T05:00:00Z'}, format='json').json()['session_id']
+        hb = {'client_id': 'h2', 'session_id': sid, 'from': '2026-10-17T05:00:00Z', 'to': '2026-10-17T05:05:00Z',
+              'active_secs': 0, 'idle_secs': 0, 'apps': {'overtime:AutoCAD': 300, 'AutoCAD': 0}}
+        ack = self.c.post('/agent/sessions/heartbeats', [hb], format='json').json()
+        self.assertEqual(ack['my_used_seconds'], 0)
+        h = Heartbeat.objects.get(client_id='h2')
+        self.assertEqual(h.overtime_secs, 300)
+        self.assertEqual(h.apps, {'overtime:AutoCAD': 300, 'AutoCAD': 0})
