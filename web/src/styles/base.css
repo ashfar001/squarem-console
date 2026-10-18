@@ -16,3 +16,12 @@ p{margin:0}
 .ic.logo.lg{width:36px;height:36px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* Brand logo: both images present, the theme tokens --show-l / --show-d pick one. */
+.logo{display:inline-block;position:relative;flex:none}
+.logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.logo img.l{display:var(--show-l)} .logo img.d{display:var(--show-d)}
+.logo.full{width:88px;aspect-ratio:440/301;height:auto}
+.logo.full img{position:static;display:block}
+.logo.full img.l{display:var(--show-l)} .logo.full img.d{display:var(--show-d)}
+.logo.full.logo-lg{width:160px} .logo.full.logo-xl{width:220px}
+.logo.mark{width:28px;height:28px} .logo.mark.logo-sm{width:24px;height:24px} .logo.mark.logo-md{width:40px;height:40px}

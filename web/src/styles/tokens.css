@@ -1,4 +1,4 @@
-/* Design tokens. Source of truth: docs/plans/03-web-redesign/design/reference.html (F3, F11).
+/* Design tokens. Source of truth: docs/plans/04-brand-finance/design/reference.html (SQUAREM ink/paper palette).
    Light is the default; dark applies via the OS setting unless <html data-theme="light">,
    and always under <html data-theme="dark">. */
 :root {
@@ -10,40 +10,44 @@
   --ease: 150ms cubic-bezier(.2, .6, .2, 1);
 }
 :root {
-  --bg:#f5f5f2;
+  --bg:#f4f4f4;
   --surface:#ffffff;
-  --surface-2:#eeeee9;
-  --border:#878b93;
-  --border-soft:#e2e2dc;
-  --text:#1b1d20;
-  --text-muted:#5c6169;
-  --accent:#2f49c4;
-  --accent-soft:#e8ebfb;
+  --surface-2:#ededed;
+  --border:#8a8a8a;
+  --border-soft:#e0e0e0;
+  --text:#0a0a0a;
+  --text-muted:#595959;
+  --accent:#0a0a0a;
+  --accent-soft:#ededed;
   --accent-text:#ffffff;
+  --chart-2:#8f8f8f;
   --ok:#17703f;
-  --ok-soft:#e1f1e7;
+  --ok-soft:#e3f1e8;
   --warn:#8a5300;
-  --warn-soft:#faedd6;
+  --warn-soft:#f9edd8;
   --danger:#b3261e;
   --danger-soft:#fbe5e2;
   --danger-text:#ffffff;
   --chart-warn:#b86e00;
-  --shadow-1:0 1px 2px rgba(20,22,26,.06), 0 1px 1px rgba(20,22,26,.04);
-  --shadow-2:0 8px 24px rgba(20,22,26,.12), 0 2px 6px rgba(20,22,26,.08);
+  --shadow-1:0 1px 2px rgba(0,0,0,.06), 0 1px 1px rgba(0,0,0,.04);
+  --shadow-2:0 8px 24px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.08);
+  --show-l:block;
+  --show-d:none;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark) {
-:root:not([data-theme="light"]) {
-    --bg:#121416;
-    --surface:#1a1d20;
-    --surface-2:#24282c;
-    --border:#6c727a;
-    --border-soft:#2e3237;
-    --text:#e8e9eb;
-    --text-muted:#9da3ab;
-    --accent:#93a5ff;
-    --accent-soft:#222a4f;
-    --accent-text:#0c1230;
+  :root:not([data-theme="light"]) {
+    --bg:#0d0d0d;
+    --surface:#161616;
+    --surface-2:#222222;
+    --border:#707070;
+    --border-soft:#2b2b2b;
+    --text:#ededed;
+    --text-muted:#a1a1a1;
+    --accent:#fafafa;
+    --accent-soft:#222222;
+    --accent-text:#0a0a0a;
+    --chart-2:#6e6e6e;
     --ok:#62cf92;
     --ok-soft:#15301f;
     --warn:#efb456;
@@ -53,44 +57,50 @@
     --danger-text:#121416;
     --chart-warn:#efb456;
     --shadow-1:0 1px 2px rgba(0,0,0,.5);
-    --shadow-2:0 10px 28px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.4);
+    --shadow-2:0 10px 28px rgba(0,0,0,.6), 0 2px 6px rgba(0,0,0,.4);
+    --show-l:none;
+    --show-d:block;
     color-scheme:dark;
   }
 }
 :root[data-theme="light"] {
-  --bg:#f5f5f2;
+  --bg:#f4f4f4;
   --surface:#ffffff;
-  --surface-2:#eeeee9;
-  --border:#878b93;
-  --border-soft:#e2e2dc;
-  --text:#1b1d20;
-  --text-muted:#5c6169;
-  --accent:#2f49c4;
-  --accent-soft:#e8ebfb;
+  --surface-2:#ededed;
+  --border:#8a8a8a;
+  --border-soft:#e0e0e0;
+  --text:#0a0a0a;
+  --text-muted:#595959;
+  --accent:#0a0a0a;
+  --accent-soft:#ededed;
   --accent-text:#ffffff;
+  --chart-2:#8f8f8f;
   --ok:#17703f;
-  --ok-soft:#e1f1e7;
+  --ok-soft:#e3f1e8;
   --warn:#8a5300;
-  --warn-soft:#faedd6;
+  --warn-soft:#f9edd8;
   --danger:#b3261e;
   --danger-soft:#fbe5e2;
   --danger-text:#ffffff;
   --chart-warn:#b86e00;
-  --shadow-1:0 1px 2px rgba(20,22,26,.06), 0 1px 1px rgba(20,22,26,.04);
-  --shadow-2:0 8px 24px rgba(20,22,26,.12), 0 2px 6px rgba(20,22,26,.08);
+  --shadow-1:0 1px 2px rgba(0,0,0,.06), 0 1px 1px rgba(0,0,0,.04);
+  --shadow-2:0 8px 24px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.08);
+  --show-l:block;
+  --show-d:none;
   color-scheme:light;
 }
 :root[data-theme="dark"] {
-  --bg:#121416;
-  --surface:#1a1d20;
-  --surface-2:#24282c;
-  --border:#6c727a;
-  --border-soft:#2e3237;
-  --text:#e8e9eb;
-  --text-muted:#9da3ab;
-  --accent:#93a5ff;
-  --accent-soft:#222a4f;
-  --accent-text:#0c1230;
+  --bg:#0d0d0d;
+  --surface:#161616;
+  --surface-2:#222222;
+  --border:#707070;
+  --border-soft:#2b2b2b;
+  --text:#ededed;
+  --text-muted:#a1a1a1;
+  --accent:#fafafa;
+  --accent-soft:#222222;
+  --accent-text:#0a0a0a;
+  --chart-2:#6e6e6e;
   --ok:#62cf92;
   --ok-soft:#15301f;
   --warn:#efb456;
@@ -100,6 +110,8 @@
   --danger-text:#121416;
   --chart-warn:#efb456;
   --shadow-1:0 1px 2px rgba(0,0,0,.5);
-  --shadow-2:0 10px 28px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.4);
+  --shadow-2:0 10px 28px rgba(0,0,0,.6), 0 2px 6px rgba(0,0,0,.4);
+  --show-l:none;
+  --show-d:block;
   color-scheme:dark;
 }

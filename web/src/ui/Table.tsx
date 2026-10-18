@@ -55,11 +55,12 @@ export interface TableProps<T> {
   bare?: boolean // no outer border (inside a Card)
   nested?: boolean // table inside an expanded row
   expand?: { render: (row: T) => ReactNode }
+  onRowClick?: (row: T) => void // pointer shortcut only: keep a real link/button in a cell for keyboard users
 }
 
 const SKEL = ['70%', '40%', '50%', '45%', '55%', '60%']
 
-export function Table<T>({ caption, captionHidden, columns, rows, rowKey, loading, skeletonRows = 3, empty, footerRow, rowClassName, bare, nested, expand }: TableProps<T>) {
+export function Table<T>({ caption, captionHidden, columns, rows, rowKey, loading, skeletonRows = 3, empty, footerRow, rowClassName, bare, nested, expand, onRowClick }: TableProps<T>) {
   const isLoading = loading || !rows
   const isEmpty = !isLoading && rows!.length === 0
   const uid = useId()
@@ -99,7 +100,10 @@ export function Table<T>({ caption, captionHidden, columns, rows, rowKey, loadin
                   const x: RowExpansion = { expanded, toggle, toggleProps: { 'aria-expanded': expanded, 'aria-controls': subId, onClick: toggle } }
                   return (
                     <Fragment key={k}>
-                      <tr className={cx(rowClassName?.(row), expanded && 'open')}>
+                      <tr
+                        className={cx(rowClassName?.(row), expanded && 'open', onRowClick && 'clickable')}
+                        onClick={onRowClick ? (e) => { if (!(e.target as HTMLElement).closest('a,button,input,select,textarea,label')) onRowClick(row) } : undefined}
+                      >
                         {columns.map((c) => (
                           <td key={c.key} className={cx(c.num && 'num', c.actions && 'actions', c.mono && 'mono-cell', c.className)}>
                             {c.cell ? c.cell(row, i, x) : String((row as Record<string, unknown>)[c.key] ?? '')}

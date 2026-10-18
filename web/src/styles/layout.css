@@ -3,8 +3,8 @@
 .cluster{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}
 .auth-page{min-height:100vh;display:grid;grid-template-columns:minmax(0,380px);justify-content:center;align-content:center;padding:var(--sp-5);background:radial-gradient(circle at 1px 1px,var(--border-soft) 1px,transparent 0) 0 0/24px 24px,var(--bg)}
 .auth-card{width:100%;padding:var(--sp-7);display:flex;flex-direction:column;gap:var(--sp-4);box-shadow:var(--shadow-2)}
-.auth-brand{display:flex;align-items:center;gap:var(--sp-3);margin-bottom:var(--sp-2)}
-.auth-brand h1{font-size:var(--fs-xl);font-weight:700;letter-spacing:-.01em}
+.auth-brand{display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-2);text-align:center}
+.auth-brand h1{font-size:var(--fs-xl);font-weight:650;letter-spacing:.04em}
 .auth-foot{font-size:var(--fs-xs);text-align:center;border-top:1px solid var(--border-soft);padding-top:var(--sp-4)}
 .filters{display:flex;gap:var(--sp-4);align-items:flex-end;flex-wrap:wrap}
 .filters .field{width:180px} .filters .field.grow{width:320px;max-width:100%}

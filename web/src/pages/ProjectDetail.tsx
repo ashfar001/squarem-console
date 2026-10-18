@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { api, type Project, type User } from '../api'
 import { hm } from './monitorFmt'
 import { useAuth } from '../auth'
 import { useFetch } from '../useFetch'
+import ProjectFinance from './finance/ProjectFinance'
 import {
   Breadcrumbs, Button, Card, CardFooter, ConfirmDialog, ErrorBanner, Field, Input, Meter, PageHeader, Pill, Select,
   Skeleton, Table, TabPanel, Tabs, Textarea, useToast,
@@ -21,7 +22,8 @@ export default function ProjectDetail() {
   const { user } = useAuth()
   const toast = useToast()
   const isAdmin = user?.role === 'admin'
-  const [tab, setTab] = useState('settings')
+  const [sp] = useSearchParams()
+  const [tab, setTab] = useState(sp.get('tab') === 'finance' ? 'finance' : 'settings')
   const [busy, setBusy] = useState(false)
   const [edit, setEdit] = useState<{ overrun_mode: string; main_file: string; folder_template: string; managers: number[] } | null>(null)
   const { data: p, error, reload } = useFetch<Detail>(`/projects/${id}/`)
@@ -89,7 +91,7 @@ export default function ProjectDetail() {
       </Card>
 
       <Tabs idPrefix="pd" label="Project sections" value={tab} onChange={setTab}
-        tabs={[{ id: 'settings', label: 'Settings' }, { id: 'tasks', label: `Tasks (${p.tasks.length})` }, { id: 'team', label: `Team (${p.assignments.length})` }]} />
+        tabs={[{ id: 'settings', label: 'Settings' }, { id: 'tasks', label: `Tasks (${p.tasks.length})` }, { id: 'team', label: `Team (${p.assignments.length})` }, { id: 'finance', label: 'Finance' }]} />
 
       <TabPanel idPrefix="pd" id="settings" value={tab}>
         <Card as="form" pad onSubmit={save}>
@@ -165,6 +167,10 @@ export default function ProjectDetail() {
             <Button type="submit" variant="primary" loading={busy}>Assign</Button>
           </form>
         </Card>
+      </TabPanel>
+
+      <TabPanel idPrefix="pd" id="finance" value={tab}>
+        {tab === 'finance' ? <ProjectFinance projectId={p.id} isAdmin={isAdmin} /> : null}
       </TabPanel>
 
       <ConfirmDialog open={!!remove} danger busy={busy} title="Remove assignment?"

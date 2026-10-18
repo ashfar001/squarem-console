@@ -15,6 +15,7 @@ class Project(models.Model):
     folder_template = models.JSONField(default=list, blank=True)
     main_file = models.CharField(max_length=500, blank=True)
     active = models.BooleanField(default=True)
+    budget_paise = models.BigIntegerField(default=0)  # M2/M3: 0 = no budget
     created_at = models.DateTimeField(auto_now_add=True)
     managers = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='managed_projects',
                                       limit_choices_to={'role': 'manager'})

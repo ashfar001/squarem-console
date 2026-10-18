@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { Button, Card, ErrorBanner, Field, Icon, Input } from '../ui'
+import { Button, Card, ErrorBanner, Field, Input, Logo } from '../ui'
 
 export default function Login() {
   const { user, login } = useAuth()
@@ -28,11 +28,8 @@ export default function Login() {
     <div className="auth-page">
       <Card as="form" className="auth-card" onSubmit={submit}>
         <div className="auth-brand">
-          <Icon name="logo" size="lg" />
-          <div>
-            <h1>ConsultAgent</h1>
-            <p className="muted">Manager sign in</p>
-          </div>
+          <Logo size="lg" />
+          <h1>Console sign in</h1>
         </div>
         <Field label="Username">
           <Input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus />

@@ -91,7 +91,7 @@ cd web && npm install && npm run dev          # http://localhost:5173, proxies /
 | Who | Login | Sees |
 | --- | --- | --- |
 | Admin | web **admin / admin1234** | everything; manages workers, devices, projects and project managers |
-| Manager | web **manager1 / manager1234** | only `P-001` (the project they manage), its workers and their sessions, reports, events and files |
+| Manager | web **manager1 / manager1234** | only `P-001` (the project they manage), its workers and their sessions, reports, events and files, and its finance (no cost rates) |
 | Workers | agent **EMP001 / 1234** (on `P-001`), **EMP002 / 1234** (on `P-002`), device `demo-device` (pre-approved) | agent only; staff tokens for workers get 403 on `/api/*` |
 
 New agent PCs register as *pending* and must be approved on the Devices page (admin).
@@ -122,9 +122,37 @@ File uploads are stored under `backend/media/` via a PUT endpoint that stands in
 
 These Django settings are plain constants in `settings.py` today; they are not read from environment variables yet.
 
+### Finance (plan 04)
+
+Every project has a money view: budget, labour cost from tracked hours, expenses, client invoices and payments, profit and outstanding amounts. Console pages: **Finance → Overview, Expenses, Invoices**, **Admin → Cost rates** (admin only) and the **Finance** tab on a project.
+
+| Role | Finance access |
+| --- | --- |
+| Admin | everything, including worker cost rates, per-worker labour amounts, the audit log (`/api/finance/audit`) |
+| Manager | only projects they manage (others give 404): totals, monthly labour as one number, expenses, invoices, payments, budget; never rates, per-worker amounts or `missing_rate_workers` |
+| Worker | 403 on every finance route |
+
+- **Money:** integer paise everywhere (`*_paise` fields, `BigIntegerField`), INR only, 1 … 10^12 paise per amount (budget may be 0 = no budget). The web converts only in `web/src/lib/money.ts` (`formatPaise` → `₹1,23,456.00`, `parseRupees`, `formatPaiseCompact` for chart axes).
+- **Rates:** `WorkerRate(worker, hourly_paise, effective_from)`; the rate used for a day is the latest one with `effective_from` ≤ that day. Overtime costs `OVERTIME_MULTIPLIER_PCT` (150) % of the rate; `/api/worker-rates/` rows include `overtime_multiplier_pct` and `overtime_hourly_paise` for display.
+- **Labour cost** is computed on read: per worker and local day, `round_half_up(active_secs/3600 × rate) + round_half_up(overtime_secs/3600 × rate × 1.5)`. Idle and breaks never cost. A worker-day with no rate costs 0 and sets `labour_incomplete` (admins see who in `missing_rate_workers` and a banner linking to Cost rates).
+- **Definitions:** cost = labour + expenses; invoiced = non-void invoices (by issue date); received = payments on them; outstanding = invoiced − received; overdue = outstanding of `sent` invoices past due; profit = invoiced − cost; margin % = profit / invoiced (blank when nothing invoiced); budget used % = cost / budget (blank without a budget).
+- **Invoices:** number `SQ-<YYYY>-<NNNN>` when left blank. Stored status `draft → sent → void` (no way back); shown status `status_effective` adds `partial`, `overdue` and `paid`. A payment may not exceed the outstanding amount; void invoices take no payments; an invoice with payments cannot be voided or deleted; only drafts may change amount or project.
+- **Receipts:** pdf / png / jpg / jpeg / webp up to `MAX_RECEIPT_BYTES` (10 MB, 413 above); downloaded only through `GET /api/expenses/<id>/receipt` (token + scope).
+- **CSV:** `GET /api/finance/export.csv?kind=expenses|invoices|payments|summary&from&to&project` (scoped; each `*_paise` column is followed by a `*_rupees` column; no rate or per-worker columns). Ranges (`from`/`to`) are at most 366 days.
+
+| Finance URL | What |
+| --- | --- |
+| `/api/finance/summary?from&to` | portfolio totals and one row per scoped project |
+| `/api/projects/<id>/finance?from&to` (GET, PATCH `budget_paise`) | project totals, `by_month`, `expenses_by_category`; admin also `labour_by_worker` |
+| `/api/expenses/`, `/api/invoices/`, `/api/payments/` | CRUD with filters (`project`, `from`, `to`, `category`, `status`, `invoice`) |
+| `/api/worker-rates/?worker=` | admin-only rate CRUD |
+| `/api/finance/export.csv`, `/api/finance/audit?project=` | CSV export; audit log (admin) |
+
+`seed_demo` also adds finance demo data: EMP001 Rs 850/h from 2026-01-01 and Rs 950/h from 2026-10-01, EMP002 Rs 1,100/h; budgets P-001 Rs 12,00,000 and P-002 Rs 20,00,000; 8 expenses (one with a receipt); invoices `SQ-2026-0001` (paid), `-0002` (partial), `-0003` (overdue), `-0004` (draft), `-0005` (sent). Sign in as **admin** to see everything or **manager1** to see `P-001` only. Re-running it does not duplicate rows.
+
 ### Web console design
 
-The console follows the approved reference `docs/plans/03-web-redesign/design/reference.html` (plan 03).
+The console follows the approved reference `docs/plans/03-web-redesign/design/reference.html` (plan 03), re-skinned to the SQUAREM look in plan 04 (`docs/plans/04-brand-finance/design/reference.html`): monochrome ink/paper palette, black primary buttons (white in dark), the SQUAREM logo in the sidebar and on Login (`web/public/brand/`, white logo in dark), favicon from the square-M mark. Green / amber / red are used only for status and money signs.
 
 - **Tokens:** `web/src/styles/tokens.css` holds every colour, spacing (`--sp-1…8`), type (`--fs-xs…2xl`), radius and shadow variable, for light and dark. Dark applies under `prefers-color-scheme: dark` when `<html>` has no `data-theme`, or under `data-theme="dark"`. The theme toggle (System / Light / Dark) is in the user menu and is saved in `localStorage` (`consult_theme`).
 - **Styles:** `web/src/styles/` has `base.css` (reset, focus ring, reduced motion), `components.css`, `shell.css` (sidebar, top bar, drawer) and `layout.css` (page layout helpers). Pages use no hard-coded colours or px spacing.

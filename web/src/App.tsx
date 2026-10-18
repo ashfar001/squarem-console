@@ -6,11 +6,12 @@ import Login from './pages/Login'
 import { routes, type AppRoute } from './routes'
 import { cx } from './ui/cx'
 import { Icon } from './ui/icons'
+import { Logo } from './ui/Logo'
 import { Pill } from './ui/Pill'
 import { Segmented } from './ui/Segmented'
 import { useTheme, type Theme } from './ui/theme'
 
-const GROUPS = ['Monitor', 'Work', 'Admin'] as const
+const GROUPS = ['Monitor', 'Work', 'Finance', 'Admin'] as const
 const COLLAPSE_KEY = 'consult_sidebar_collapsed'
 const MOBILE = '(max-width: 760px)'
 const DRAWER_FOCUSABLE = 'a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])'
@@ -96,8 +97,7 @@ function SideNav({ links, alertCount, collapsed, drawer, user, logout, onToggle,
   return (
     <aside className={cx('sb', collapsed && !drawer && 'collapsed', drawer && 'drawer')} aria-label={drawer ? 'Menu' : 'Sidebar'} {...(drawer ? { role: 'dialog', 'aria-modal': true } : {})}>
       <div className="sb-brand">
-        <Icon name="logo" />
-        {showText ? <span className="sb-text sb-brand-name">ConsultAgent</span> : null}
+        {showText ? <Logo /> : <Logo variant="mark" />}
         {drawer ? <button type="button" className="icon-btn" aria-label="Close menu" onClick={onNavigate}><Icon name="close" /></button> : null}
       </div>
       <nav className="sb-nav" aria-label="Main">
@@ -184,7 +184,7 @@ function ShellFrame({ user, logout }: { user: User; logout: () => void }) {
         <a className="sr" href="#main">Skip to content</a>
         <header className="topbar">
           <button ref={menuBtn} type="button" className="icon-btn" aria-label="Open menu" aria-expanded={drawerOpen} onClick={() => setDrawerPath(pathname)}><Icon name="menu" /></button>
-          <Link to="/live" className="tb-brand" style={{ color: 'inherit', textDecoration: 'none' }}><Icon name="logo" />ConsultAgent</Link>
+          <Link to="/live" className="tb-brand" style={{ color: 'inherit', textDecoration: 'none' }}><Logo variant="mark" size="sm" /><span className="sr">SQUAREM</span></Link>
         </header>
         {drawerOpen ? (<><div className="scrim" onClick={closeDrawer} />{nav(true)}</>) : null}
         <main className="main" id="main"><Outlet /></main>

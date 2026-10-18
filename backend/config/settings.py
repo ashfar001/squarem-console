@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'apps.projects',
     'apps.tracking',
     'apps.files',
+    'apps.finance',
 ]
 
 MIDDLEWARE = [
@@ -142,3 +143,7 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
     'DEFAULT_THROTTLE_RATES': {'login': '10/min', 'agent_login': '120/min'},
 }
+
+# Finance (plan 04, M3)
+OVERTIME_MULTIPLIER_PCT = 150
+MAX_RECEIPT_BYTES = 10485760

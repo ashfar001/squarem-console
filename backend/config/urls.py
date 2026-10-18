@@ -7,6 +7,10 @@ from rest_framework.routers import DefaultRouter
 from apps.accounts import views as acc
 from apps.files import agent_views as fa
 from apps.files.views import FileViewSet, VersionDownloadView
+from apps.finance import views as fin
+from apps.finance import views_records as finrec
+from apps.finance.audit import AuditListView
+from apps.finance.csv_export import ExportCsvView
 from apps.projects import views as proj
 from apps.tracking import agent_views as ta
 from apps.tracking import views as trk
@@ -21,6 +25,12 @@ router.register('sessions', trk.SessionViewSet, basename='session')
 router.register('reports', trk.ReportViewSet, basename='report')
 router.register('events', trk.EventViewSet, basename='event')
 router.register('files', FileViewSet, basename='file')
+# finance core (02)
+router.register('worker-rates', fin.WorkerRateViewSet, basename='worker-rate')
+# finance records (03)
+router.register('expenses', finrec.ExpenseViewSet, basename='expense')
+router.register('invoices', finrec.InvoiceViewSet, basename='invoice')
+router.register('payments', finrec.PaymentViewSet, basename='payment')
 
 agent = [
     path('devices/register', acc.RegisterDeviceView.as_view()),
@@ -54,6 +64,13 @@ urlpatterns = [
     path('api/hours.csv', trk.HoursCsvView.as_view()),
     path('api/alerts', trk.AlertsView.as_view()),
     path('api/files/versions/<int:version_id>/download', VersionDownloadView.as_view()),
+    # finance core (02)
+    path('api/finance/summary', fin.FinanceSummaryView.as_view()),
+    path('api/projects/<int:pk>/finance', fin.ProjectFinanceView.as_view()),
+    # finance records (03)
+    path('api/expenses/<int:pk>/receipt', finrec.ExpenseViewSet.as_view({'get': 'receipt'})),
+    path('api/finance/audit', AuditListView.as_view()),
+    path('api/finance/export.csv', ExportCsvView.as_view()),
     path('api/', include(router.urls)),
 ]
 if settings.DEBUG:

@@ -6,7 +6,7 @@
 .seg .ic{width:15px;height:15px}
 .seg-sm button{padding:4px 7px;font-size:var(--fs-xs)}
 .ph{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-4);flex-wrap:wrap}
-.ph-title{font-size:var(--fs-2xl);font-weight:650;letter-spacing:-.015em}
+.ph-title{font-size:var(--fs-2xl);font-weight:650;letter-spacing:.02em}
 .ph-sub{color:var(--text-muted);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .ph-actions{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}
 .refresh{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--text-muted)}
@@ -59,7 +59,10 @@ select.input[multiple]{padding:4px;min-height:auto} select.input[multiple] optio
 .pill-warn{background:var(--warn-soft);color:var(--warn)}
 .pill-danger{background:var(--danger-soft);color:var(--danger)}
 .pill-neutral{background:var(--surface-2);color:var(--text-muted)}
-.pill-info{background:var(--accent-soft);color:var(--accent)}
+.pill-info{background:var(--surface);color:var(--text);box-shadow:inset 0 0 0 1px var(--border)}
+.pill-info.pill-break{box-shadow:none}
+.pill-void{background:transparent;color:var(--text-muted);border:1px dashed var(--border);text-decoration:line-through;text-decoration-thickness:1px}
+.pill-void i{display:none}
 .pill-break{border:1px dashed currentColor;background:transparent}
 .pills{display:inline-flex;gap:6px;flex-wrap:wrap}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--sp-4)}
@@ -83,6 +86,7 @@ select.input[multiple]{padding:4px;min-height:auto} select.input[multiple] optio
 .t tbody tr:last-child td{border-bottom:0}
 .t tbody tr:hover>td,.t tbody tr.is-hover>td{background:color-mix(in srgb,var(--surface-2) 55%,var(--surface))}
 .t .num{text-align:right;font-variant-numeric:tabular-nums}
+.t tbody tr.clickable{cursor:pointer}
 .t tr.total td{font-weight:650;background:var(--surface-2);border-top:1px solid var(--border-soft)}
 .t tr.open>td{background:var(--accent-soft)!important;border-bottom-color:transparent}
 .t tr.sub>td{background:var(--surface-2)!important;padding:4px var(--sp-4) 8px var(--sp-7);height:auto}
@@ -118,16 +122,16 @@ select.input[multiple]{padding:4px;min-height:auto} select.input[multiple] optio
 .toast-danger{border-left-color:var(--danger)} .toast-danger>.ic{color:var(--danger)}
 .legend{display:flex;gap:var(--sp-4);font-size:var(--fs-sm);align-items:center;margin-bottom:var(--sp-2);flex-wrap:wrap}
 .legend span{display:inline-flex;align-items:center;gap:6px}
-.sw{width:10px;height:10px;border-radius:2px;display:inline-block} .sw-a{background:var(--accent)} .sw-o{background:var(--chart-warn)}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block} .sw-a{background:var(--accent)} .sw-o{background:var(--chart-warn)} .sw-m{background:var(--chart-2)}
 .chart{width:100%;height:auto;display:block}
 .chart .grid{stroke:var(--border-soft);stroke-width:1}
 .chart .axis{fill:var(--text-muted);font-size:12px;font-family:var(--font)}
 .chart .val{fill:var(--text);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;font-family:var(--font)}
-.chart .b-a{fill:var(--accent)} .chart .b-o{fill:var(--chart-warn)}
+.chart .b-a{fill:var(--accent)} .chart .b-o{fill:var(--chart-warn)} .chart .b-m{fill:var(--chart-2)}
 .chart rect:hover{opacity:.8}
 .meter{display:block;width:100%;height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
 .meter i{display:block;height:100%;border-radius:3px}
-.meter-ok i{background:var(--ok)} .meter-warn i{background:var(--warn)} .meter-danger i{background:var(--danger)}
+.meter-ink i{background:var(--chart-2)} .meter-ok i{background:var(--ok)} .meter-warn i{background:var(--warn)} .meter-danger i{background:var(--danger)}
 .meter.big{height:8px;max-width:420px;margin-top:calc(var(--sp-3) * -1)}
 .meter-cell{display:inline-grid;grid-template-columns:auto auto;align-items:center;column-gap:8px;row-gap:5px;min-width:150px}
 .meter-cell .meter{grid-column:1/-1;width:150px}
@@ -141,6 +145,7 @@ select.input[multiple]{padding:4px;min-height:auto} select.input[multiple] optio
 .btn.btn-link{padding:0;min-height:0;border:0;background:none;color:var(--accent);font-weight:500}
 .field-row{display:flex;gap:var(--sp-2);align-items:center}
 .meter-cell .meter-num{font-variant-numeric:tabular-nums}
+.meter-cell.no-num{row-gap:0}.meter-cell.no-num>span:empty{display:none}
 .modal-wrap{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:var(--sp-5)}
 .modal-wrap .backdrop{position:absolute;inset:0}
 .modal-wrap .modal{max-height:calc(100vh - 2 * var(--sp-5));overflow:auto}
@@ -162,3 +167,28 @@ select.input[multiple]{padding:4px;min-height:auto} select.input[multiple] optio
 
 .field .req{color:var(--danger);font-weight:600}
 .meter-cell.big{display:grid;min-width:0;max-width:420px} .meter-cell.big .meter{width:100%;margin-top:0}
+
+/* Money, KPI strip (compose in finance pages) */
+.money{font-variant-numeric:tabular-nums;white-space:nowrap}
+.money.neg{color:var(--danger)} .money.pos{color:var(--ok)} .money.zero{color:var(--text-muted)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--border-soft);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow-1);overflow:hidden}
+.kpi{padding:14px var(--sp-4);display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--border-soft);min-width:0}
+.kpi:first-child{border-left:0}
+.kpi-l{font-size:var(--fs-xs);font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.1em}
+.kpi-v{font-size:18px;font-weight:650;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap}
+.kpi-s{font-size:var(--fs-xs);color:var(--text-muted);white-space:nowrap}
+.kpis.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* Six KPIs need ~160 px each; between phone and wide desktop (sidebar open) use 3 columns, two rows. */
+@media (min-width:761px) and (max-width:1180px){
+  .kpis:not(.k4){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kpis:not(.k4) .kpi{padding-inline:var(--sp-3)}
+  .kpis:not(.k4) .kpi:nth-child(3n+1){border-left:0}
+  .kpis:not(.k4) .kpi:nth-child(n+4){border-top:1px solid var(--border-soft)}
+}
+@media (max-width:760px){
+  .kpis,.kpis.k4{grid-template-columns:1fr 1fr}
+  .kpi{border-left:0;border-top:1px solid var(--border-soft);padding:var(--sp-3) var(--sp-4)}
+  .kpi:nth-child(-n+2){border-top:0}
+  .kpi:nth-child(2n){border-left:1px solid var(--border-soft)}
+  .kpi-v{font-size:17px}
+}
