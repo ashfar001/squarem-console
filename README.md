@@ -121,3 +121,12 @@ File uploads are stored under `backend/media/` via a PUT endpoint that stands in
 | `api_base_url` | agent `config.json` | Backend root the agent calls, e.g. `http://server:8000/` (the client appends `agent/...`). Real mode needs `mock_api: false` and no `MOCK_API=true` define. |
 
 These Django settings are plain constants in `settings.py` today; they are not read from environment variables yet.
+
+### Web console design
+
+The console follows the approved reference `docs/plans/03-web-redesign/design/reference.html` (plan 03).
+
+- **Tokens:** `web/src/styles/tokens.css` holds every colour, spacing (`--sp-1…8`), type (`--fs-xs…2xl`), radius and shadow variable, for light and dark. Dark applies under `prefers-color-scheme: dark` when `<html>` has no `data-theme`, or under `data-theme="dark"`. The theme toggle (System / Light / Dark) is in the user menu and is saved in `localStorage` (`consult_theme`).
+- **Styles:** `web/src/styles/` has `base.css` (reset, focus ring, reduced motion), `components.css`, `shell.css` (sidebar, top bar, drawer) and `layout.css` (page layout helpers). Pages use no hard-coded colours or px spacing.
+- **Components:** `web/src/ui/`, one file per component, exported from `web/src/ui/index.ts`. `web/src/ui/README.md` lists the props.
+- **Adding a component:** create `web/src/ui/Name.tsx` with a named export that uses only tokens and class names. Put its CSS in `web/src/styles/components.css`, export it from `ui/index.ts` and add a line to `ui/README.md`. Do not add a UI, icon or chart package. Icons are inline SVGs in `ui/icons.tsx`.

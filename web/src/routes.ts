@@ -10,6 +10,7 @@ import DevicesPage from './pages/Devices'
 import SessionsPage from './pages/Sessions'
 import ReportsPage from './pages/Reports'
 import FilesPage from './pages/Files'
+import type { IconName } from './ui/icons'
 
 export interface AppRoute {
   path: string // relative to the shell (the index redirects to 'live')
@@ -17,19 +18,21 @@ export interface AppRoute {
   adminOnly: boolean
   element: ReactElement
   nav?: boolean // false: routed but not shown in the sidebar (default true)
+  icon?: IconName // sidebar icon
+  group?: 'Monitor' | 'Work' | 'Admin' // sidebar group; routes without a group are not listed (e.g. dashboard)
 }
 
 // 02/05 extends this table (replace the Files placeholder, add pages).
 export const routes: AppRoute[] = [
-  { path: 'live', label: 'Live board', adminOnly: false, element: createElement(LivePage) },
+  { path: 'live', label: 'Live board', adminOnly: false, icon: 'live', group: 'Monitor', element: createElement(LivePage) },
   { path: 'dashboard', label: 'Dashboard', adminOnly: false, element: createElement(DashboardPage) },
-  { path: 'hours', label: 'Hours', adminOnly: false, element: createElement(HoursPage) },
-  { path: 'alerts', label: 'Alerts', adminOnly: false, element: createElement(AlertsPage) },
-  { path: 'projects', label: 'Projects', adminOnly: false, element: createElement(ProjectsPage) },
+  { path: 'hours', label: 'Hours', adminOnly: false, icon: 'clock', group: 'Monitor', element: createElement(HoursPage) },
+  { path: 'alerts', label: 'Alerts', adminOnly: false, icon: 'bell', group: 'Monitor', element: createElement(AlertsPage) },
+  { path: 'projects', label: 'Projects', adminOnly: false, icon: 'folder', group: 'Work', element: createElement(ProjectsPage) },
   { path: 'projects/:id', label: 'Project', adminOnly: false, nav: false, element: createElement(ProjectDetail) },
-  { path: 'sessions', label: 'Sessions', adminOnly: false, element: createElement(SessionsPage) },
-  { path: 'reports', label: 'Daily reports', adminOnly: false, element: createElement(ReportsPage) },
-  { path: 'files', label: 'Files', adminOnly: false, element: createElement(FilesPage) },
-  { path: 'workers', label: 'Workers', adminOnly: true, element: createElement(WorkersPage) },
-  { path: 'devices', label: 'Devices', adminOnly: true, element: createElement(DevicesPage) },
+  { path: 'files', label: 'Files', adminOnly: false, icon: 'file', group: 'Work', element: createElement(FilesPage) },
+  { path: 'reports', label: 'Daily reports', adminOnly: false, icon: 'report', group: 'Work', element: createElement(ReportsPage) },
+  { path: 'sessions', label: 'Sessions', adminOnly: false, icon: 'sessions', group: 'Work', element: createElement(SessionsPage) },
+  { path: 'workers', label: 'Workers', adminOnly: true, icon: 'users', group: 'Admin', element: createElement(WorkersPage) },
+  { path: 'devices', label: 'Devices', adminOnly: true, icon: 'device', group: 'Admin', element: createElement(DevicesPage) },
 ]

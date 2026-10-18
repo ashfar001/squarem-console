@@ -1,25 +1,32 @@
 import { Link } from 'react-router-dom'
-import { hours, type Dashboard } from '../api'
+import type { Dashboard } from '../api'
 import { useFetch } from '../useFetch'
+import { ErrorBanner, PageHeader, Skeleton, Stat } from '../ui'
+import { hm } from './monitorFmt'
 
 export default function DashboardPage() {
-  const { data, error } = useFetch<Dashboard>('/dashboard')
-  if (error) return <p className="error">{error}</p>
-  if (!data) return <p className="muted">Loading…</p>
-  const tiles: [string, string | number][] = [
-    ['Workers', data.workers], ['Active projects', data.projects],
-    ['Open sessions', data.open_sessions], ['Devices awaiting approval', data.pending_devices],
-    ['Total active hours', hours(data.total_active_secs)],
-  ]
+  const { data, error, reload } = useFetch<Dashboard>('/dashboard')
   return (
     <>
-      <h2>Dashboard</h2>
-      <div className="tiles">
-        <Link className="card tile tile-link" to="/live"><strong>Live board</strong><span className="muted">See who is working now</span></Link>
-        {tiles.map(([label, value]) => (
-          <div className="card tile" key={label}><strong>{value}</strong><span className="muted">{label}</span></div>
-        ))}
-      </div>
+      <PageHeader title="Dashboard" subtitle="Totals across workers, projects and devices" />
+      {error && !data && <ErrorBanner title="Could not load the dashboard" message={error} onRetry={reload} />}
+      {!data && !error && (
+        <div className="stats">
+          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} height="block" />)}
+        </div>
+      )}
+      {data && (
+        <div className="stats">
+          <Link to="/live" className="strong" style={{ textDecoration: 'none' }}>
+            <Stat label="Live board" value="Open" trend="See who is working now" tone="ok" />
+          </Link>
+          <Stat label="Workers" value={data.workers} />
+          <Stat label="Active projects" value={data.projects} />
+          <Stat label="Open sessions" value={data.open_sessions} />
+          <Stat label="Devices awaiting approval" value={data.pending_devices} tone={data.pending_devices > 0 ? 'warn' : undefined} trend={data.pending_devices > 0 ? 'Needs review' : undefined} />
+          <Stat label="Total active hours" value={hm(data.total_active_secs)} trend="h:mm" />
+        </div>
+      )}
     </>
   )
 }
