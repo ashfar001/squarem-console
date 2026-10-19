@@ -1,0 +1,6 @@
+import {beforeEach,describe,expect,it} from 'vitest';
+import {repository,scopedData,visibleProjects} from './repository';
+import {createSeed} from './seed';
+import {roundHalfUp,money} from '../shared/utils';
+beforeEach(()=>repository.reset());
+describe('demo repository',()=>{it('notifies subscribers and persists immutable changes',()=>{const old=repository.getState();let count=0;const stop=repository.subscribe(()=>count++);repository.update(s=>{s.projects[0].name='Changed'});expect(old.projects[0].name).not.toBe('Changed');expect(repository.getState().projects[0].name).toBe('Changed');expect(count).toBe(1);stop()});it('scopes all project records and removes individual rates for managers',()=>{const data=createSeed();const manager=data.people[1];const view=scopedData(data,manager);const ids=new Set(visibleProjects(data,manager).map(p=>p.id));expect(view.projects).toHaveLength(3);expect(view.rates).toEqual([]);expect(view.sessions.every(s=>ids.has(s.projectId))).toBe(true);expect(view.payments.every(p=>view.invoices.some(i=>i.id===p.invoiceId))).toBe(true)});it('rounds half paise upward and formats Indian money',()=>{expect(roundHalfUp(5,2)).toBe(3);expect(money(12345678)).toContain('1,23,456.78')})});

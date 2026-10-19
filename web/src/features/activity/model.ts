@@ -1,0 +1,10 @@
+import type { Session } from '../../contracts';
+export const worked=(s:Session)=>s.activeSeconds+s.idleSeconds;
+const dateKey=(timestamp:number)=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(timestamp);
+/** Allocate aggregate session time proportionally across local midnight boundaries. */
+export function dailyWorked(session:Session):[string,number][]{const start=Date.parse(session.start);const end=session.end?Date.parse(session.end):start+(worked(session)+session.breakSeconds)*1000;if(end<=start)return [[dateKey(start),worked(session)]];const result:[string,number][]=[];let cursor=start;let allocated=0;while(cursor<end){const local=new Date(cursor+19800000);const boundary=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate()+1)-19800000;const next=Math.min(end,boundary);const seconds=next===end?worked(session)-allocated:Math.round(worked(session)*(next-cursor)/(end-start));result.push([dateKey(cursor),seconds]);allocated+=seconds;cursor=next}return result}
+export function groupedHours(sessions:Session[],group:'person'|'project'|'day') {const totals:Record<string,number>={};for(const s of sessions){const entries=group==='day'?dailyWorked(s):[[group==='person'?s.personId:s.projectId,worked(s)] as [string,number]];for(const [key,n] of entries)totals[key]=(totals[key]||0)+n}return Object.entries(totals).sort((a,b)=>b[1]-a[1])}
+export function overtime(sessions:Session[]){const days:Record<string,number>={};for(const s of sessions)for(const [date,n] of dailyWorked(s)){const key=s.personId+date;days[key]=(days[key]||0)+n}return Object.values(days).reduce((sum,n)=>sum+Math.max(0,n-28800),0)}
+
+export function workedOnDate(sessions:Session[],date:string,personId?:string){return sessions.filter(s=>!personId||s.personId===personId).reduce((sum,s)=>sum+dailyWorked(s).filter(([day])=>day===date).reduce((n,[,seconds])=>n+seconds,0),0)}
+export function overtimeOnDate(sessions:Session[],date:string){return [...new Set(sessions.map(s=>s.personId))].reduce((sum,id)=>sum+Math.max(0,workedOnDate(sessions,date,id)-28800),0)}

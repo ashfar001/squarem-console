@@ -75,7 +75,7 @@ Deployment steps (standard user accounts, Group Policy, scheduled tasks) are add
 | Folder     | What                                                         |
 |------------|--------------------------------------------------------------|
 | `backend/` | Django + DRF: agent API (`/agent/*`) and manager API (`/api/*`) |
-| `web/`     | React + Vite manager console                                 |
+| `web/`     | React + Vite SQUAREM console (demo data in the browser; not yet connected to `backend/`) |
 
 ```sh
 cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -83,7 +83,7 @@ cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python manage.py runserver          # http://127.0.0.1:8000
 .venv/bin/python manage.py test
 
-cd web && npm install && npm run dev          # http://localhost:5173, proxies /api to :8000
+cd web && npm install && npm run dev          # http://127.0.0.1:5173, sign in admin or manager / squarem123 (demo data)
 ```
 
 ### Accounts (after `seed_demo`)
@@ -158,3 +158,5 @@ The console follows the approved reference `docs/plans/03-web-redesign/design/re
 - **Styles:** `web/src/styles/` has `base.css` (reset, focus ring, reduced motion), `components.css`, `shell.css` (sidebar, top bar, drawer) and `layout.css` (page layout helpers). Pages use no hard-coded colours or px spacing.
 - **Components:** `web/src/ui/`, one file per component, exported from `web/src/ui/index.ts`. `web/src/ui/README.md` lists the props.
 - **Adding a component:** create `web/src/ui/Name.tsx` with a named export that uses only tokens and class names. Put its CSS in `web/src/styles/components.css`, export it from `ui/index.ts` and add a line to `ui/README.md`. Do not add a UI, icon or chart package. Icons are inline SVGs in `ui/icons.tsx`.
+
+> **Web frontend replaced (2026-10-19).** `web/` is now the SQUAREM console delivered as `SQUAREM-frontend.zip`. It runs on demo data stored in the browser (`web/src/data/`), so it does not call the Django API yet. The earlier API-connected console (plans 02-04) is in git history at commit `6c74338`; the Django backend in `backend/` is unchanged. The sections above that describe `web/src/ui`, `web/src/styles` and the API proxy refer to that earlier console.
