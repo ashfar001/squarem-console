@@ -14,3 +14,18 @@
 .sidebar nav::-webkit-scrollbar{display:none;width:0;height:0}
 
 .brand-logo{display:block;width:118px;height:auto}.login-story .brand-logo{width:150px}.brand-mark img{display:block;height:100%;width:100%;object-fit:contain}.brand-mark .logo-dark{display:none}[data-theme=dark] .brand-mark .logo-light{display:none}[data-theme=dark] .brand-mark .logo-dark{display:block}.workspace-footer .brand-mark{height:18px;width:18px;vertical-align:-4px}
+
+/* loading mark: the logo mark fills from bottom to top in 1 second and stays full; no opacity changes */
+.loader{display:grid;place-items:center;min-height:calc(100vh - 140px);width:100%}
+.loader.delayed{visibility:hidden;animation:loader-show 0s linear 140ms forwards}
+.loader-mark{position:relative;display:block;width:84px;height:84px}
+.loader-mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.loader-fill{position:absolute;inset:0;clip-path:inset(100% 0 0 0);animation:loader-fill 1s cubic-bezier(.4,0,.2,1) 1 forwards}
+.loader .ghost-dark,.loader .logo-dark{display:none}
+[data-theme=dark] .loader .ghost-light,[data-theme=dark] .loader .logo-light{display:none}
+[data-theme=dark] .loader .ghost-dark,[data-theme=dark] .loader .logo-dark{display:block}
+@keyframes loader-fill{0%{clip-path:inset(100% 0 0 0)}100%{clip-path:inset(0 0 0 0)}}
+@keyframes loader-show{to{visibility:visible}}
+@media (prefers-reduced-motion:reduce){.loader-fill{clip-path:none;animation:none}}
+html{scrollbar-gutter:stable}
+.main-workspace{min-height:100vh}
