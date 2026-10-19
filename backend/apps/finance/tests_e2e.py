@@ -143,7 +143,7 @@ def keys_in(obj):
             yield from keys_in(v)
 
 
-@override_settings(MEDIA_ROOT=MEDIA)
+@override_settings(MEDIA_ROOT=MEDIA, TIME_ZONE='UTC')
 @mock.patch('django.utils.timezone.now', return_value=NOW)
 class FinanceAcceptanceE2ETest(TestCase):
     @classmethod

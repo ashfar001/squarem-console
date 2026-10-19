@@ -19,13 +19,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ne#$*pj5gz3k*8&!5(0#9)($r%577rhn+fm3*9zoq23gfg_z+o'
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = []
+# SECRET_KEY, DEBUG, ALLOWED_HOSTS, DATABASES, TIME_ZONE, MEDIA_ROOT and the security settings
+# are read from the environment in the "env-driven settings (05)" block at the end of this file.
 
 
 # Application definition
@@ -44,6 +39,8 @@ INSTALLED_APPS = [
     'apps.tracking',
     'apps.files',
     'apps.finance',
+    'apps.alerts',
+    'apps.appapi',
 ]
 
 MIDDLEWARE = [
@@ -80,12 +77,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
+# DATABASES: see the env-driven settings (05) block at the end of this file.
 
 
 # Password validation
@@ -112,8 +104,6 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
-
 USE_I18N = True
 
 USE_TZ = True
@@ -136,14 +126,59 @@ MAILERS = {
 
 AUTH_USER_MODEL = 'accounts.Worker'
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
-CORS_ALLOWED_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173']
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['apps.accounts.auth.StaffTokenAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
-    'DEFAULT_THROTTLE_RATES': {'login': '10/min', 'agent_login': '120/min'},
+    'DEFAULT_THROTTLE_RATES': {'login': '10/min', 'agent_login': '120/min', 'app': '600/min'},
 }
 
 # Finance (plan 04, M3)
 OVERTIME_MULTIPLIER_PCT = 150
 MAX_RECEIPT_BYTES = 10485760
+
+# --- env-driven settings (05) ---
+import os  # noqa: E402
+
+import dj_database_url  # noqa: E402
+from django.core.exceptions import ImproperlyConfigured  # noqa: E402
+
+
+def _csv(name, default=''):
+    return [x.strip() for x in os.environ.get(name, default).split(',') if x.strip()]
+
+
+# DJANGO_ENV=production is set by the Docker stack. With it unset the dev defaults apply.
+DJANGO_ENV = os.environ.get('DJANGO_ENV', 'dev').strip().lower()
+DEBUG = os.environ.get('DEBUG', '0' if DJANGO_ENV == 'production' else '1').strip().lower() in ('1', 'true', 'yes', 'on')
+
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip()
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'DJANGO_SECRET_KEY is required when DEBUG is off. Generate one with: '
+            "python -c \"import secrets; print(secrets.token_urlsafe(64))\"")
+    SECRET_KEY = 'django-insecure-dev-only-key-do-not-use-in-production'
+
+ALLOWED_HOSTS = _csv('ALLOWED_HOSTS')
+if not DEBUG:
+    ALLOWED_HOSTS += ['localhost', '127.0.0.1']  # container health checks
+CSRF_TRUSTED_ORIGINS = _csv('CSRF_TRUSTED_ORIGINS')
+
+DATABASES = {
+    'default': dj_database_url.config(default=f'sqlite:///{BASE_DIR / "db.sqlite3"}', conn_max_age=60),
+}
+
+TIME_ZONE = os.environ.get('TIME_ZONE', 'Asia/Kolkata')
+MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT') or (BASE_DIR / 'media'))
+STATIC_ROOT = Path(os.environ.get('STATIC_ROOT') or (BASE_DIR / 'staticfiles'))
+
+if DEBUG:
+    CORS_ALLOWED_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173']
+else:
+    # Caddy terminates HTTPS and sets X-Forwarded-Proto; it also does the http -> https redirect.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_SSL_REDIRECT = False
+# --- end env-driven settings (05) ---

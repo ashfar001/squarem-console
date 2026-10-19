@@ -3,7 +3,7 @@ export interface Person {id:string; name:string; role:Role; email:string; userna
 export type TaskStatus='todo'|'in_progress'|'completed'|'blocked';
 export interface Task {id:string;projectId:string;name:string;status:TaskStatus;allocatedSeconds:number;assigneeId:string;dueDate:string}
 export interface Project {id:string;code:string;name:string;client:string;location:string;type:string;status:'active'|'completed'|'on_hold';description:string;allocatedSeconds:number;budgetPaise:number;exhaustionPolicy:'warn'|'block';managerIds:string[];memberIds:string[];allocations:Record<string,number>;folders:string[];startDate:string;dueDate:string;progress:number;color:string}
-export interface Session {id:string;personId:string;projectId:string;taskId:string;start:string;end:string|null;activeSeconds:number;idleSeconds:number;breakSeconds:number;activity:'active'|'idle'|'offline';lunch:boolean;unexpectedEnd:boolean;app:string}
+export interface Session {id:string;personId:string;projectId:string;taskId:string;start:string;end:string|null;activeSeconds:number;idleSeconds:number;overtimeSeconds:number;breakSeconds:number;activity:'active'|'idle'|'offline';lunch:boolean;unexpectedEnd:boolean;app:string}
 export interface Alert {id:string;projectId:string;personId:string;type:'agent_admin_exit'|'unexpected_session_end'|'allocation_exceeded';message:string;createdAt:string;read:boolean;acknowledged:boolean}
 export interface FileVersion {id:string;number:number;uploaderId:string;createdAt:string;note:string;size:string;url:string}
 export interface ProjectFile {id:string;projectId:string;folder:string;name:string;type:string;size:string;updatedAt:string;uploaderId:string;editingBy:string|null;versions:FileVersion[]}
@@ -15,4 +15,10 @@ export interface Invoice {id:string;projectId:string;number:string;issueDate:str
 export interface Payment {id:string;invoiceId:string;date:string;amountPaise:number;method:'bank'|'cash'|'UPI'|'cheque';reference:string}
 export interface DemoState {people:Person[];projects:Project[];tasks:Task[];sessions:Session[];alerts:Alert[];files:ProjectFile[];dailyReports:DailyReport[];devices:Device[];rates:CostRate[];expenses:Expense[];invoices:Invoice[];payments:Payment[]}
 export interface FeaturePageProps {user:Person;projectId?:string}
-export interface AuthSession {personId:string;signedInAt:number}
+export interface FinanceRow {budgetPaise:number;labourPaise:number;expensesPaise:number;costPaise:number;invoicedPaise:number;receivedPaise:number;outstandingPaise:number;overduePaise:number;profitPaise:number;marginPct:number|null;budgetUsedPct:number|null;labourIncomplete:boolean}
+/** One month of a project's finance (server-computed; managers get the monthly labour total only, never per-worker figures). */
+export interface FinanceMonth {month:string;labourPaise:number;expensesPaise:number;invoicedPaise:number;receivedPaise:number}
+export interface FinanceProject extends FinanceRow {id:string;code:string;name:string;client:string;byMonth?:FinanceMonth[]}
+export interface FinanceSummary {from:string;to:string;totals:FinanceRow;projects:FinanceProject[]}
+export interface Workspace extends DemoState {now:string;today:string;user:Person;finance:FinanceSummary}
+export interface AuthSession {token:string;expiresAt:string;user:Record<string,unknown>}

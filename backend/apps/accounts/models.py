@@ -1,7 +1,18 @@
 import uuid
 
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from django.db import models
+
+# Fixed palette for Worker.color, picked by `id % 8` when blank (I4).
+WORKER_PALETTE = ('#2563EB', '#16A34A', '#DC2626', '#9333EA', '#EA580C', '#0891B2', '#CA8A04', '#DB2777')
+AVATAR_MAX_BYTES = 1024 * 1024
+
+
+def validate_avatar_size(f):
+    if f and getattr(f, 'size', 0) > AVATAR_MAX_BYTES:
+        raise ValidationError('Avatar must be 1 MB or smaller.')
 
 
 class Worker(AbstractUser):
@@ -16,6 +27,17 @@ class Worker(AbstractUser):
     name = models.CharField(max_length=150)
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.WORKER)
     pin_hash = models.CharField(max_length=128, blank=True)
+    designation = models.CharField(max_length=120, blank=True)
+    color = models.CharField(max_length=9, blank=True)
+    # A FileField restricted to image extensions (Pillow is not a dependency); <= 1 MB.
+    avatar = models.FileField(upload_to='avatars/', blank=True, validators=[
+        FileExtensionValidator(['png', 'jpg', 'jpeg', 'webp', 'gif']), validate_avatar_size])
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if not self.color and self.pk:
+            self.color = WORKER_PALETTE[self.pk % len(WORKER_PALETTE)]
+            type(self).objects.filter(pk=self.pk).update(color=self.color)
 
     def set_pin(self, pin: str) -> None:
         from django.contrib.auth.hashers import make_password
@@ -46,6 +68,9 @@ class Device(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     registered_at = models.DateTimeField(auto_now_add=True)
     last_seen_at = models.DateTimeField(null=True, blank=True)
+    worker = models.ForeignKey(Worker, on_delete=models.SET_NULL, null=True, blank=True, related_name='devices')
+    os = models.CharField(max_length=60, blank=True)
+    ip = models.GenericIPAddressField(null=True, blank=True)
 
     def __str__(self):
         return f'{self.pc_name} [{self.status}]'

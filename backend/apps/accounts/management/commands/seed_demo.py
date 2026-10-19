@@ -8,12 +8,14 @@ from django.utils import timezone
 from apps.accounts.models import Device, Worker
 from apps.finance.models import Expense, Invoice, Payment, WorkerRate
 from apps.projects.models import Assignment, Project, Task
+from apps.tracking.agent_views import alert_for_event, alert_overrun, alert_unclean
 from apps.tracking.models import AgentEvent, DailyReport, Heartbeat, WorkSession
 
 
 class Command(BaseCommand):
     help = ('Create demo data: admin (admin/admin1234), manager1/manager1234 (manages P-001), workers EMP001 and '
-            'EMP002 (PIN 1234), projects P-001 and P-002, an approved device, and sample sessions/events.')
+            'EMP002 (PIN 1234), projects P-001..P-004 (active, on hold, completed), approved devices, sample '
+            'sessions/events and the alerts they raise.')
 
     def handle(self, *a, **o):
         admin, _ = Worker.objects.get_or_create(username='admin', defaults=dict(name='Admin', role='admin', is_superuser=True, is_staff=True))
@@ -37,7 +39,80 @@ class Command(BaseCommand):
         self._activity(p1, w1, 'seed1', 3600, 600, 1200, 'Floor plans')
         self._activity(p2, w2, 'seed2', 10800, 300, 0, 'Core layout')  # 3h used of 2h -> overrun alert
         self._finance(admin, p1, p2, w1, w2)
+        self._details(admin, mgr, w1, w2, p1, p2)
+        self._alerts()
         self.stdout.write('Seeded.')
+
+    # ---- plan 05 (I4/I5): profile, project, task, device and report details; alerts ----
+    def _details(self, admin, mgr, w1, w2, p1, p2):
+        today = timezone.localdate()
+        for w, designation in ((admin, 'Principal Architect'), (mgr, 'Project Manager'),
+                               (w1, 'Junior Architect'), (w2, 'BIM Technician')):
+            if not w.designation:
+                w.designation = designation
+                w.save(update_fields=['designation'])
+
+        p3, _ = Project.objects.get_or_create(code='P-003', defaults=dict(
+            name='Lakeview School', client='Lakeview Education Trust', total_hours=400))
+        p4, _ = Project.objects.get_or_create(code='P-004', defaults=dict(
+            name='Koregaon Residence', client='Mehta Family', total_hours=150))
+        details = (
+            (p1, 'Bengaluru, Karnataka', 'Residential', 'Four-bedroom villa with courtyard and terrace garden.',
+             -60, 90, 45, '#2563EB', 'active'),
+            (p2, 'Mumbai, Maharashtra', 'Commercial', 'Twelve-storey office tower with podium parking.',
+             -120, 180, 30, '#16A34A', 'active'),
+            (p3, 'Pune, Maharashtra', 'Institutional', 'Primary school campus; paused pending land approval.',
+             -90, 240, 15, '#CA8A04', 'on_hold'),
+            (p4, 'Pune, Maharashtra', 'Residential', 'Bungalow renovation, handed over to the client.',
+             -300, -20, 100, '#9333EA', 'completed'),
+        )
+        for p, location, ptype, desc, start, due, progress, color, status in details:
+            if not p.location:
+                p.location, p.type, p.description = location, ptype, desc
+                p.start_date, p.due_date = today + timedelta(days=start), today + timedelta(days=due)
+                p.progress, p.color, p.status = progress, color, status
+                p.save(update_fields=['location', 'type', 'description', 'start_date', 'due_date', 'progress',
+                                      'color', 'status'])
+        p3.managers.add(mgr)
+        for p, titles in ((p3, ('Site analysis', 'Concept design')), (p4, ('As-built drawings',))):
+            if not p.tasks.exists():
+                for t in titles:
+                    Task.objects.create(project=p, title=t, allocated_hours=30,
+                                        status='completed' if p is p4 else 'todo')
+        Assignment.objects.get_or_create(project=p3, worker=w1, defaults=dict(allocated_hours=40))
+        Assignment.objects.get_or_create(project=p4, worker=w2, defaults=dict(allocated_hours=60))
+
+        owners = {p1: w1, p2: w2, p3: w1, p4: w2}
+        for p, owner in owners.items():
+            for n, t in enumerate(p.tasks.all()):
+                if t.assignee_id is None:
+                    t.assignee = owner
+                    t.due_date = (p.due_date or today) - timedelta(days=14 * (len(p.tasks.all()) - n))
+                    t.save(update_fields=['assignee', 'due_date'])
+
+        d1 = Device.objects.get(device_id='demo-device')
+        d2, _ = Device.objects.get_or_create(device_id='demo-device-2', defaults=dict(
+            pc_name='SQUAREM-WS-02', status='approved'))
+        for d, os_name, ip, w in ((d1, 'Windows 11 Pro', '192.168.1.101', w1),
+                                  (d2, 'Windows 10 Pro', '192.168.1.102', w2)):
+            if not d.os:
+                d.os, d.ip, d.worker = os_name, ip, w
+                d.last_seen_at = d.last_seen_at or timezone.now()
+                d.save(update_fields=['os', 'ip', 'worker', 'last_seen_at'])
+
+        for tag, p in (('seed1', p1), ('seed2', p2)):
+            DailyReport.objects.filter(client_id=f'{tag}-report', project__isnull=True).update(project=p)
+
+    def _alerts(self):
+        """Alerts for the seeded events and sessions, through the same service the agent API uses."""
+        for s in WorkSession.objects.filter(client_id__startswith='seed', unclean=True).select_related('worker', 'project'):
+            alert_unclean(s)
+        for ev in AgentEvent.objects.filter(client_id__startswith='seed', type__in=('admin_exit', 'unclean_session')):
+            alert_for_event(ev)
+        from apps.projects.usage import used_seconds
+        for a in Assignment.objects.filter(allocated_hours__gt=0).select_related('worker', 'project'):
+            if used_seconds(project_id=a.project_id, worker_id=a.worker_id) > a.allocated_hours * 3600:
+                alert_overrun(a.worker, a.project)
 
     # ---- finance (plan 04, M10) ----
     TINY_PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
@@ -115,11 +190,14 @@ class Command(BaseCommand):
                     apps={'AutoCAD': secs, **({'overtime:AutoCAD': ot} if ot else {})}))
         AgentEvent.objects.get_or_create(client_id=f'{tag}-brk', defaults=dict(
             worker=worker, type='break_end', at=now - timedelta(minutes=10), data={'secs': 600}))
-        AgentEvent.objects.get_or_create(client_id=f'{tag}-unclean', defaults=dict(
+        ev, _ = AgentEvent.objects.get_or_create(client_id=f'{tag}-unclean', defaults=dict(
             worker=worker, type='unclean_session', at=y, data={'detail': 'Agent closed without stopping the session'}))
+        if 'session' not in (ev.data or {}):  # names the session so its alert dedupes with the stop (I5)
+            ev.data = {**(ev.data or {}), 'session': old.client_id, 'project_id': project.id}
+            ev.save(update_fields=['data'])
         if tag == 'seed1':
             AgentEvent.objects.get_or_create(client_id=f'{tag}-exit', defaults=dict(
                 worker=worker, type='admin_exit', at=now - timedelta(hours=2), data={'detail': 'Super-admin exit used'}))
         DailyReport.objects.get_or_create(client_id=f'{tag}-report', defaults=dict(
-            worker=worker, date=timezone.localdate(), summary='Worked on layouts', notes='No blockers',
+            worker=worker, project=project, date=timezone.localdate(), summary='Worked on layouts', notes='No blockers',
             tasks=[{'task_id': task.id, 'status': 'in_progress'}] if task else []))

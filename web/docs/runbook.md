@@ -1,15 +1,11 @@
 # SQUAREM frontend runbook
 
-Use Node.js and npm. From the project folder run `npm install`, then `npm run dev -- --host 127.0.0.1 --port 5187 --strictPort`. Open `http://127.0.0.1:5187`. To produce static assets run `npm run build`; Vite writes `dist/`. Deployment is not configured.
+The console reads and writes real data through the Django backend (`/api/app/`, plan 05). There is no browser demo store, demo login or reset button any more.
 
-Demo administrator: `admin`; project manager: `manager`. Both use `squarem123`. These are published fictional demo credentials. Worker accounts are rejected by the console. Sessions expire 12 hours after sign-in. Sign out to switch roles.
+**Development.** Start the backend first (`cd backend && .venv/bin/python manage.py runserver 8000`), then `npm install` and `npm run dev -- --port 5174`. Vite proxies `/api` and `/agent` to `http://127.0.0.1:8000`; set `API_PROXY=http://127.0.0.1:<port>` to point at another backend. Sign in with an admin or manager account that exists in that backend (`manage.py seed_demo` creates development accounts; `manage.py bootstrap_admin` creates the first admin in production). Worker accounts cannot sign in. Sessions end 12 hours after sign-in, on logout, or on any 401.
 
-Data and theme persist in this browser's local storage. Open Help & information and choose Reset demo data to restore fictional seed records. The confirmation discards demo edits. Browsers have separate storage; this is not a shared database.
+**Build.** `npm run build` writes `dist/`. Production serves it from Caddy (`web/Dockerfile`, `deploy/`), which also proxies `/api`, `/agent`, `/admin` and `/static` to the backend.
 
-Run `tools/verify-slice.sh` for typecheck, lint, production build and domain tests. Run a particular domain spec by passing its file path. Browser test source is in `tests/e2e`; it was not executed during this handover. CUA smoke and visual evidence are documented in `docs/acceptance/README.md`.
+**Checks.** `sh tools/verify-slice.sh` runs typecheck, lint, build and the vitest suite. There is no Playwright suite: the end-to-end walkthrough is done by driving headless Chrome over the DevTools protocol against a real backend (see `docs/plans/05-connect-deploy/05-walkthrough-acceptance.md`).
 
-The UI covers projects, activity, reports, files, administration and finance. INR calculations use integer paise; activity uses India report dates. Eight daily hours is the demo overtime threshold. Labour counts active plus idle, excludes lunch, and prices overtime at 1.5×. Missing rates make costs provisional. Invoice profit is invoiced less costs, not cash received less costs.
-
-This build is a frontend prototype. Authentication and role filtering are demonstration logic, not a server security boundary. No real PCs, agent, CAD editor, backup service, database, payments, tax system or receipt upload is connected. File downloads are explicitly labelled sample revision notes. Do not enter actual secrets, employee records or financial data. Production readiness requires backend authorization, persistence, rate secrecy, integrations and operational testing.
-
-Manual follow-up: validate the complete keyboard/screen-reader workflow; inspect downloaded XLSX contents; exercise all destructive and upload-preview forms; run the browser automation suite and multiple browsers; validate actual external integrations when built.
+**Rules the UI relies on.** Money is integer paise; time is seconds. Labour cost, overtime and finance totals come from the server (`finance` in the bootstrap, or `GET /api/app/finance?from&to` for another range of at most 366 days); the browser never recomputes them. Exports (XLSX) are built client-side from the loaded rows.

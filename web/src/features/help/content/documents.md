@@ -1,6 +1,6 @@
 # Files and daily reports
 
-Files gives the studio one place to find project documents and review their revision history. Daily reports brings together the updates submitted by project team members. Both screens display sample records in this frontend demonstration. Changes made elsewhere in the demo can affect the names and project details shown here.
+Files gives the studio one place to find project documents and review their revision history. Daily reports brings together the updates submitted by project team members. Administrators and managers can use Upload file to add a document to one of their projects.
 
 ## Find a project document
 
@@ -8,13 +8,13 @@ Open Project files from the navigation. The project filter starts with all proje
 
 Choose a project, then choose a folder to narrow the list. On larger screens, the folder list also shows how many documents belong to each folder. Select All files to remove the folder restriction. On smaller screens, use the Folder dropdown above the table. Search matches file names and ignores capitalization. The search, project and folder filters work together. If the result is empty, clear the search or choose another folder.
 
-Each row shows the document name, folder, file size, project and last update. A synced badge indicates that the sample document has no active editor. An editing badge identifies the team member currently editing it in the demo. These indicators illustrate the intended workflow; they do not connect to a desktop agent or monitor your computer.
+Each row shows the document name, folder, file size, project and last update. A synced badge indicates that nobody is editing the file. An editing badge identifies the team member who currently has the file checked out.
 
 ## Review and download revisions
 
 Select a document name or its history button to open Version history. The newest revision appears first and carries a Latest badge. Each revision includes its number, revision note, uploader and timestamp. If someone is editing the document, their name also appears above the history.
 
-Choose Download beside the revision you want. Downloads are real local sample text files. Their names identify the document, revision and demo status. They contain sample revision notes, rather than original CAD drawings, PDFs or photographs, and must not be used for construction. Downloading an older revision leaves the current file and revision history unchanged. Close the dialog to return to your filtered file list.
+Choose Download beside the revision you want. The original file is saved under its original name. Downloading an older revision leaves the current file and revision history unchanged. Close the dialog to return to your filtered file list.
 
 ## Read daily updates
 

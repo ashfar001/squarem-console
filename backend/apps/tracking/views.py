@@ -99,7 +99,7 @@ class DashboardView(APIView):
         hbs = Heartbeat.objects.filter(session__project__in=projects)
         return Response({
             'workers': scoped_workers(request.user).filter(role='worker', is_active=True).count(),
-            'projects': projects.filter(active=True).count(),
+            'projects': projects.filter(status='active').count(),
             'pending_devices': Device.objects.filter(status='pending').count(),
             'open_sessions': WorkSession.objects.filter(project__in=projects, ended_at__isnull=True).count(),
             'total_active_secs': hbs.aggregate(s=Sum('active_secs'))['s'] or 0,

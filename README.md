@@ -75,7 +75,9 @@ Deployment steps (standard user accounts, Group Policy, scheduled tasks) are add
 | Folder     | What                                                         |
 |------------|--------------------------------------------------------------|
 | `backend/` | Django + DRF: agent API (`/agent/*`) and manager API (`/api/*`) |
-| `web/`     | React + Vite SQUAREM console (demo data in the browser; not yet connected to `backend/`) |
+| `web/`     | React + Vite SQUAREM console on real data (`/api/app/`) |
+| `deploy/`  | Docker Compose stack, Caddyfile, backup script (see [`deploy/README.md`](deploy/README.md)) |
+| `tools/`   | `agent_sim.py`: replays the agent API against any server |
 
 ```sh
 cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -83,15 +85,20 @@ cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python manage.py runserver          # http://127.0.0.1:8000
 .venv/bin/python manage.py test
 
-cd web && npm install && npm run dev          # http://127.0.0.1:5173, sign in admin or manager / squarem123 (demo data)
+cd web && npm install && npm run dev          # http://127.0.0.1:5173; proxies /api and /agent to :8000 (API_PROXY=... to change)
+cd web && sh tools/verify-slice.sh            # typecheck, lint, build, vitest
 ```
+
+The console has no demo data, demo login or reset button: sign in with an admin or manager account of the backend you point it at. Workers cannot sign in to the web (401); they use the agent.
+
+With no environment variables set the backend runs in development mode (`DEBUG` on, SQLite, `Asia/Kolkata`). To run it on a server with Docker and HTTPS, follow [`deploy/README.md`](deploy/README.md). To connect an office PC, follow [`docs/agent-linking.md`](docs/agent-linking.md); `python3 tools/agent_sim.py --help` tests the link without a PC.
 
 ### Accounts (after `seed_demo`)
 
 | Who | Login | Sees |
 | --- | --- | --- |
 | Admin | web **admin / admin1234** | everything; manages workers, devices, projects and project managers |
-| Manager | web **manager1 / manager1234** | only `P-001` (the project they manage), its workers and their sessions, reports, events and files, and its finance (no cost rates) |
+| Manager | web **manager1 / manager1234** | only the projects they manage (`P-001`, `P-003`), their workers, sessions, alerts, reports, files and finance (no cost rates, devices or people administration) |
 | Workers | agent **EMP001 / 1234** (on `P-001`), **EMP002 / 1234** (on `P-002`), device `demo-device` (pre-approved) | agent only; staff tokens for workers get 403 on `/api/*` |
 
 New agent PCs register as *pending* and must be approved on the Devices page (admin).
@@ -112,19 +119,42 @@ File uploads are stored under `backend/media/` via a PUT endpoint that stands in
 
 ### Settings
 
-| Setting | Where | Notes |
-| --- | --- | --- |
-| `DEBUG` | `backend/config/settings.py` | `True` in the repo. Set `False` outside development: this also stops `/media/` being served. |
-| `SECRET_KEY` | `backend/config/settings.py` | The repo value is an insecure development key; replace it for any shared server. |
-| `ALLOWED_HOSTS` | `backend/config/settings.py` | Empty in the repo (localhost only while `DEBUG`). List the server host name(s) when `DEBUG` is off. |
-| `CORS_ALLOWED_ORIGINS` | `backend/config/settings.py` | The Vite dev server origins. |
-| `api_base_url` | agent `config.json` | Backend root the agent calls, e.g. `http://server:8000/` (the client appends `agent/...`). Real mode needs `mock_api: false` and no `MOCK_API=true` define. |
+Read from environment variables in `backend/config/settings.py`. With `DJANGO_ENV` unset the dev defaults apply; the Docker stack sets `DJANGO_ENV=production`.
 
-These Django settings are plain constants in `settings.py` today; they are not read from environment variables yet.
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `DJANGO_ENV` | `dev` | `production` turns `DEBUG` off by default. |
+| `DEBUG` | `1` in dev, `0` in production | When off: secure cookies, `X-Forwarded-Proto` trusted, HSTS 1 year, `/media/` not served. |
+| `DJANGO_SECRET_KEY` | dev key only when `DEBUG` is on | Required when `DEBUG` is off; startup fails with a clear error without it. |
+| `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` | empty | Comma separated. |
+| `DATABASE_URL` | SQLite `backend/db.sqlite3` | `postgres://user:pass@host:5432/db` in production. |
+| `TIME_ZONE` | `Asia/Kolkata` | Day boundaries for hours and reports. |
+| `MEDIA_ROOT` | `backend/media` | Uploaded files and receipts. |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | none | Used by `manage.py bootstrap_admin` (creates or updates the admin; password at least 10 characters). |
+| `api_base_url` | agent `config.json` | `https://<your domain>`; see [`docs/agent-linking.md`](docs/agent-linking.md). Real mode needs `mock_api: false`. |
+
+`GET /api/health` returns `{"status":"ok","db":true}` (no sign-in) and is used for monitoring.
+
+### Web console API (plan 05)
+
+The console talks only to `/api/app/` (token auth, 600 requests/min per user), which speaks the frontend's own shapes (`web/src/contracts/index.ts`: camelCase, string ids, paise, seconds):
+
+| URL | What |
+| --- | --- |
+| `GET /api/app/bootstrap?from&to` | everything the console shows, scoped to the caller: people, projects, tasks, sessions (90 days, with active/idle/overtime/break seconds, activity, lunch, top app), alerts, files, daily reports, devices and rates (admin only), expenses, invoices, payments, and `finance` (totals and per-project rows with `byMonth`; managers get monthly labour totals, never per-worker figures) |
+| `GET /api/app/finance?from&to` | the `finance` block alone for another range (at most 366 days); used by the Finance date picker |
+| `POST/PUT projects`, `POST/PATCH tasks`, `POST/PATCH people`, `POST rates`, `PATCH devices/<id>` | admin writes (managers may edit their own projects and tasks) |
+| `POST alerts/read`, `POST alerts/<id>/acknowledge` | alert state, persisted with who and when |
+| `POST/PUT expenses` (optional receipt), `GET expenses/<id>/receipt`, `POST/PUT invoices`, `POST invoices/<id>/send`, `POST invoices/<id>/cancel`, `POST payments` | finance writes with the plan 04 rules (400 field errors, 409 business rules) |
+| `POST files`, `GET files/versions/<id>/download` | upload a file or a new version (200 MB, allow-listed types); authenticated download |
+
+Labour cost, overtime and finance totals are computed only on the server. Every write adds an audit log row. Out-of-scope ids answer 404, admin-only endpoints answer 403 to managers.
+
+The full walkthrough (both roles, every screen and write action in headless Chrome, `tools/agent_sim.py` against the stack, Docker image builds) is recorded in [`docs/plans/05-connect-deploy/05-walkthrough-acceptance.md`](docs/plans/05-connect-deploy/05-walkthrough-acceptance.md).
 
 ### Finance (plan 04)
 
-Every project has a money view: budget, labour cost from tracked hours, expenses, client invoices and payments, profit and outstanding amounts. Console pages: **Finance → Overview, Expenses, Invoices**, **Admin → Cost rates** (admin only) and the **Finance** tab on a project.
+Every project has a money view: budget, labour cost from tracked hours, expenses, client invoices and payments, profit and outstanding amounts. Console pages: **Finance → Overview (with a from/to period picker), Expenses, Invoices, Payments**, **Administration → Cost rates** (admin only) and the **Finance** tab on a project.
 
 | Role | Finance access |
 | --- | --- |
@@ -132,7 +162,7 @@ Every project has a money view: budget, labour cost from tracked hours, expenses
 | Manager | only projects they manage (others give 404): totals, monthly labour as one number, expenses, invoices, payments, budget; never rates, per-worker amounts or `missing_rate_workers` |
 | Worker | 403 on every finance route |
 
-- **Money:** integer paise everywhere (`*_paise` fields, `BigIntegerField`), INR only, 1 … 10^12 paise per amount (budget may be 0 = no budget). The web converts only in `web/src/lib/money.ts` (`formatPaise` → `₹1,23,456.00`, `parseRupees`, `formatPaiseCompact` for chart axes).
+- **Money:** integer paise everywhere (`*_paise` fields, `BigIntegerField`), INR only, 1 … 10^12 paise per amount (budget may be 0 = no budget). The web formats paise in `web/src/shared/utils.ts` (`money` → `₹1,23,456.00`, `compactMoney` → `₹1.2L`) and never does money arithmetic in floats.
 - **Rates:** `WorkerRate(worker, hourly_paise, effective_from)`; the rate used for a day is the latest one with `effective_from` ≤ that day. Overtime costs `OVERTIME_MULTIPLIER_PCT` (150) % of the rate; `/api/worker-rates/` rows include `overtime_multiplier_pct` and `overtime_hourly_paise` for display.
 - **Labour cost** is computed on read: per worker and local day, `round_half_up(active_secs/3600 × rate) + round_half_up(overtime_secs/3600 × rate × 1.5)`. Idle and breaks never cost. A worker-day with no rate costs 0 and sets `labour_incomplete` (admins see who in `missing_rate_workers` and a banner linking to Cost rates).
 - **Definitions:** cost = labour + expenses; invoiced = non-void invoices (by issue date); received = payments on them; outstanding = invoiced − received; overdue = outstanding of `sent` invoices past due; profit = invoiced − cost; margin % = profit / invoiced (blank when nothing invoiced); budget used % = cost / budget (blank without a budget).
@@ -149,14 +179,3 @@ Every project has a money view: budget, labour cost from tracked hours, expenses
 | `/api/finance/export.csv`, `/api/finance/audit?project=` | CSV export; audit log (admin) |
 
 `seed_demo` also adds finance demo data: EMP001 Rs 850/h from 2026-01-01 and Rs 950/h from 2026-10-01, EMP002 Rs 1,100/h; budgets P-001 Rs 12,00,000 and P-002 Rs 20,00,000; 8 expenses (one with a receipt); invoices `SQ-2026-0001` (paid), `-0002` (partial), `-0003` (overdue), `-0004` (draft), `-0005` (sent). Sign in as **admin** to see everything or **manager1** to see `P-001` only. Re-running it does not duplicate rows.
-
-### Web console design
-
-The console follows the approved reference `docs/plans/03-web-redesign/design/reference.html` (plan 03), re-skinned to the SQUAREM look in plan 04 (`docs/plans/04-brand-finance/design/reference.html`): monochrome ink/paper palette, black primary buttons (white in dark), the SQUAREM logo in the sidebar and on Login (`web/public/brand/`, white logo in dark), favicon from the square-M mark. Green / amber / red are used only for status and money signs.
-
-- **Tokens:** `web/src/styles/tokens.css` holds every colour, spacing (`--sp-1…8`), type (`--fs-xs…2xl`), radius and shadow variable, for light and dark. Dark applies under `prefers-color-scheme: dark` when `<html>` has no `data-theme`, or under `data-theme="dark"`. The theme toggle (System / Light / Dark) is in the user menu and is saved in `localStorage` (`consult_theme`).
-- **Styles:** `web/src/styles/` has `base.css` (reset, focus ring, reduced motion), `components.css`, `shell.css` (sidebar, top bar, drawer) and `layout.css` (page layout helpers). Pages use no hard-coded colours or px spacing.
-- **Components:** `web/src/ui/`, one file per component, exported from `web/src/ui/index.ts`. `web/src/ui/README.md` lists the props.
-- **Adding a component:** create `web/src/ui/Name.tsx` with a named export that uses only tokens and class names. Put its CSS in `web/src/styles/components.css`, export it from `ui/index.ts` and add a line to `ui/README.md`. Do not add a UI, icon or chart package. Icons are inline SVGs in `ui/icons.tsx`.
-
-> **Web frontend replaced (2026-10-19).** `web/` is now the SQUAREM console delivered as `SQUAREM-frontend.zip`. It runs on demo data stored in the browser (`web/src/data/`), so it does not call the Django API yet. The earlier API-connected console (plans 02-04) is in git history at commit `6c74338`; the Django backend in `backend/` is unchanged. The sections above that describe `web/src/ui`, `web/src/styles` and the API proxy refer to that earlier console.

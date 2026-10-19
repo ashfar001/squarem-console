@@ -14,6 +14,17 @@ from .permissions import IsAdminOrStaffReadOnly, IsStaffRole
 from .serializers import DeviceSerializer, WorkerSerializer
 
 
+def client_ip(request):
+    """First hop of `X-Forwarded-For` when present, else `REMOTE_ADDR`; None if not a valid IP."""
+    import ipaddress
+    fwd = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    raw = fwd.split(',')[0].strip() if fwd.strip() else request.META.get('REMOTE_ADDR', '')
+    try:
+        return str(ipaddress.ip_address(raw))
+    except ValueError:
+        return None
+
+
 class RegisterDeviceView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -24,7 +35,13 @@ class RegisterDeviceView(APIView):
             defaults={'pc_name': request.data.get('pc_name', '')},
         )
         device.last_seen_at = timezone.now()
-        device.save(update_fields=['last_seen_at'])
+        fields = ['last_seen_at', 'ip']
+        device.ip = client_ip(request) or device.ip
+        os_name = request.data.get('os')
+        if isinstance(os_name, str) and os_name.strip():
+            device.os = os_name.strip()[:60]
+            fields.append('os')
+        device.save(update_fields=fields)
         return Response({'status': device.status})
 
 
@@ -49,6 +66,9 @@ class AgentLoginView(APIView):
         if not w.check_pin(str(d.get('pin', ''))):
             return Response({'detail': 'Invalid credentials'}, status=401)
         token = AgentToken.objects.create(worker=w, device=device)
+        if device.worker_id != w.id:
+            device.worker = w
+            device.save(update_fields=['worker'])
         return Response({
             'token': token.key,
             'worker': {'id': str(w.id), 'employee_id': w.employee_id, 'name': w.name, 'role': w.role},

@@ -8,6 +8,7 @@ from apps.accounts import views as acc
 from apps.files import agent_views as fa
 from apps.files.views import FileViewSet, VersionDownloadView
 from apps.finance import views as fin
+from apps.health.views import health_view
 from apps.finance import views_records as finrec
 from apps.finance.audit import AuditListView
 from apps.finance.csv_export import ExportCsvView
@@ -71,7 +72,16 @@ urlpatterns = [
     path('api/expenses/<int:pk>/receipt', finrec.ExpenseViewSet.as_view({'get': 'receipt'})),
     path('api/finance/audit', AuditListView.as_view()),
     path('api/finance/export.csv', ExportCsvView.as_view()),
+    # health (05)
+    path('api/health', health_view),
+    # app api (05)
+    path('api/app/', include('apps.appapi.urls')),
     path('api/', include(router.urls)),
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+else:
+    # static (05): Django admin assets after collectstatic (Caddy proxies /static/ here; low traffic)
+    from django.urls import re_path
+    from django.views.static import serve as _serve_static
+    urlpatterns += [re_path(r'^static/(?P<path>.*)$', _serve_static, {'document_root': settings.STATIC_ROOT})]

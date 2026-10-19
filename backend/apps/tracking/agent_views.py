@@ -1,18 +1,25 @@
+import logging
 from collections import Counter
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
+
+from django.core.exceptions import ValidationError
 
 from django.db import transaction
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
+from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.auth import AgentTokenAuthentication
+from apps.alerts.models import Alert
+from apps.alerts.services import safe_raise_alert
 from apps.projects.models import Assignment, Project, Task
 from apps.projects.usage import project_used_seconds, used_seconds
 
 from .models import AgentEvent, DailyReport, Heartbeat, WorkSession
+
+log = logging.getLogger(__name__)
 
 
 class AgentView(APIView):
@@ -37,7 +44,7 @@ def project_payload(assignment):
 
 class MyProjectsView(AgentView):
     def get(self, request):
-        qs = (Assignment.objects.filter(worker=request.user, project__active=True)
+        qs = (Assignment.objects.filter(worker=request.user, project__status=Project.Status.ACTIVE)
               .select_related('project').prefetch_related('project__tasks'))
         return Response([project_payload(a) for a in qs])
 
@@ -64,7 +71,22 @@ class StopSessionView(AgentView):
         s.ended_at = parse_datetime(request.data['ended_at'])
         s.unclean = bool(request.data.get('unclean'))
         s.save(update_fields=['ended_at', 'unclean'])
+        if s.unclean:
+            alert_unclean(s)
         return Response({})
+
+
+def alert_unclean(session):
+    p = session.project
+    safe_raise_alert(Alert.Type.UNEXPECTED_SESSION_END, session.worker, p,
+                     f'{session.worker.name}\'s session on {p.code} ended unexpectedly', f'unclean:{session.id}')
+
+
+def alert_overrun(worker, project):
+    day = timezone.localdate()
+    safe_raise_alert(Alert.Type.ALLOCATION_EXCEEDED, worker, project,
+                     f'{worker.name} exceeded the allocation on {project.code}',
+                     f'over:{worker.id}:{project.id}:{day.isoformat()}')
 
 
 def overtime_secs(apps) -> int:
@@ -100,20 +122,63 @@ class HeartbeatsView(AgentView):
         used = used_seconds(project_id=last.project_id, worker_id=request.user.id)
         a = Assignment.objects.filter(project_id=last.project_id, worker=request.user).first()
         alloc = a.allocated_hours if a else 0
-        return Response({'my_used_seconds': used, 'my_allocated_hours': alloc,
-                         'overrun': alloc > 0 and used > alloc * 3600})
+        overrun = alloc > 0 and used > alloc * 3600
+        if overrun:
+            alert_overrun(request.user, last.project)
+        return Response({'my_used_seconds': used, 'my_allocated_hours': alloc, 'overrun': overrun})
 
 
 class EventsView(AgentView):
     def post(self, request):
         items = request.data if isinstance(request.data, list) else request.data.get('events', [])
         for e in items:
-            AgentEvent.objects.get_or_create(
+            ev, _ = AgentEvent.objects.get_or_create(
                 client_id=e['client_id'],
                 defaults=dict(worker=request.user, type=e['type'], at=parse_datetime(e['at']),
                               data=e.get('data', {})),
             )
+            alert_for_event(ev)
         return Response({})
+
+
+def _event_session(ev):
+    """The session an `unclean_session` event names (agent sends its local id = our client_id)."""
+    data = ev.data if isinstance(ev.data, dict) else {}
+    ref = data.get('session') or data.get('session_id')
+    if not ref:
+        return None
+    qs = WorkSession.objects.filter(worker_id=ev.worker_id).select_related('project')
+    s = qs.filter(client_id=str(ref)).first()
+    if s is None:
+        try:
+            s = qs.filter(id=ref).first()
+        except (ValueError, TypeError, ValidationError):
+            s = None
+    return s
+
+
+def alert_for_event(ev):
+    """Raise the alert an agent event implies (I5); never raises."""
+    try:
+        w = ev.worker
+        if ev.type == 'admin_exit':
+            s = (WorkSession.objects.filter(worker=w, started_at__lte=ev.at).select_related('project')
+                 .order_by('-started_at').first())
+            safe_raise_alert(Alert.Type.AGENT_ADMIN_EXIT, w, s.project if s else None,
+                             f'{w.name} closed the agent with the admin password', f'exit:{ev.client_id}')
+        elif ev.type == 'unclean_session':
+            s = _event_session(ev)
+            if s is not None:
+                alert_unclean(s)
+            else:
+                data = ev.data if isinstance(ev.data, dict) else {}
+                p = Project.objects.filter(id=data.get('project_id')).first() if str(
+                    data.get('project_id', '')).isdigit() else None
+                safe_raise_alert(Alert.Type.UNEXPECTED_SESSION_END, w, p,
+                                 f'{w.name}\'s session{" on " + p.code if p else ""} ended unexpectedly',
+                                 f'unclean:ev:{ev.client_id}')
+    except Exception:  # noqa: BLE001
+        log.exception('Alert for event %s failed', ev.client_id)
 
 
 class DailyReportView(AgentView):
@@ -122,12 +187,37 @@ class DailyReportView(AgentView):
         d = request.data
         DailyReport.objects.get_or_create(
             client_id=d['client_id'],
-            defaults=dict(worker=request.user, date=d['date'], summary=d.get('summary', ''),
+            defaults=dict(worker=request.user, date=d['date'], project=report_project(request.user, d),
+                          summary=d.get('summary', ''),
                           notes=d.get('notes', ''), tasks=d.get('tasks', []), file_ids=d.get('file_ids', [])),
         )
         for t in d.get('tasks', []):
             Task.objects.filter(id=t['task_id']).update(status=t['status'])
         return Response({})
+
+
+def report_project(worker, d):
+    """`project_id` from the payload when valid (and the worker is assigned), else the project of the
+    worker's latest session that day (server tz), else None."""
+    pid = d.get('project_id')
+    if pid not in (None, ''):
+        try:
+            p = Project.objects.filter(id=int(pid), assignments__worker=worker).first()
+        except (TypeError, ValueError):
+            p = None
+        if p is not None:
+            return p
+    day = d.get('date')
+    if isinstance(day, str):
+        day = parse_date(day)
+    if not isinstance(day, date):
+        return None
+    tz = timezone.get_current_timezone()
+    start = timezone.make_aware(datetime.combine(day, time.min), tz)
+    end = start + timedelta(days=1)
+    s = (WorkSession.objects.filter(worker=worker, started_at__gte=start, started_at__lt=end)
+         .select_related('project').order_by('-started_at').first())
+    return s.project if s else None
 
 
 class TaskCompleteView(AgentView):

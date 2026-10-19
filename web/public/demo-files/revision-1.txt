@@ -1,6 +1,0 @@
-SQUAREM — DEMO REVISION 1
-
-This is a downloadable fixture for the frontend prototype.
-It is sample revision text, not an original CAD drawing or construction document.
-
-Revision 1: Design coordination sample. Do not use for construction.

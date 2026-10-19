@@ -45,6 +45,8 @@ class DailyReport(models.Model):
     client_id = models.CharField(max_length=64, unique=True)
     worker = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='reports')
     date = models.DateField()
+    project = models.ForeignKey('projects.Project', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='daily_reports')
     summary = models.TextField(blank=True)
     notes = models.TextField(blank=True)
     tasks = models.JSONField(default=list, blank=True)
