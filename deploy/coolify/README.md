@@ -21,3 +21,11 @@ Use a **Docker Compose** resource (not a plain "Application"): SQUAREM is three 
 
 Updates: push to `main`, press **Redeploy**. Data lives in the `pgdata` and `media` volumes; back them up from Coolify (Persistent Storage / Backups).
 If you created a normal "Application" for this repository earlier, delete it: it cannot run this project.
+
+## Using a database you created in Coolify
+If you already made a PostgreSQL 16 database in Coolify (Database resource), use `/docker-compose.external-db.yml` as the **Docker Compose Location** instead:
+
+1. Start the database (it must show **Running**).
+2. In the Compose resource, switch **Connect To Predefined Network** ON (Settings / Advanced).
+3. Set `DATABASE_URL` to the database's **Postgres URL (internal)** (open the database → copy the value, it looks like `postgres://postgres:PASSWORD@<database-uuid>:5432/postgres`).
+4. Do not set `POSTGRES_PASSWORD` (not used in this file); the other variables are the same.
