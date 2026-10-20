@@ -82,6 +82,7 @@ Deployment steps (standard user accounts, Group Policy, scheduled tasks) are add
 ```sh
 cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python manage.py migrate && .venv/bin/python manage.py seed_demo
+.venv/bin/python manage.py seed_history       # dev only: 8 weeks of realistic work history so the charts have real shape (safe to re-run)
 .venv/bin/python manage.py runserver          # http://127.0.0.1:8000
 .venv/bin/python manage.py test
 
