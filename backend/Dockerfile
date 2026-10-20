@@ -9,9 +9,11 @@ RUN pip install -r requirements.txt
 COPY . .
 
 # Non-root user; media and static files live in directories it owns.
+# collectstatic runs with a clean environment so build-time variables injected by the host (Coolify)
+# cannot affect it.
 RUN useradd --create-home --uid 10001 app \
     && mkdir -p /app/media /app/staticfiles \
-    && DJANGO_ENV=dev python manage.py collectstatic --noinput \
+    && env -i PATH="$PATH" DJANGO_ENV=dev python manage.py collectstatic --noinput \
     && chown -R app:app /app
 USER app
 

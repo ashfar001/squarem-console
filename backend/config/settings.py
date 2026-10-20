@@ -164,8 +164,9 @@ if not DEBUG:
     ALLOWED_HOSTS += ['localhost', '127.0.0.1']  # container health checks
 CSRF_TRUSTED_ORIGINS = _csv('CSRF_TRUSTED_ORIGINS')
 
+_database_url = os.environ.get('DATABASE_URL', '').strip()  # blank means "not set" (sqlite for local dev)
 DATABASES = {
-    'default': dj_database_url.config(default=f'sqlite:///{BASE_DIR / "db.sqlite3"}', conn_max_age=60),
+    'default': dj_database_url.parse(_database_url or f'sqlite:///{BASE_DIR / "db.sqlite3"}', conn_max_age=60),
 }
 
 TIME_ZONE = os.environ.get('TIME_ZONE', 'Asia/Kolkata')
