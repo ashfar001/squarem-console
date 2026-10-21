@@ -28,6 +28,12 @@ services:
       DEBUG: "0"
       DATABASE_URL: postgres://${POSTGRES_USER:-squarem}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-squarem}
       MEDIA_ROOT: /app/media
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_WEBHOOK_PATH_SECRET: ${TELEGRAM_WEBHOOK_PATH_SECRET:-}
+      TELEGRAM_RECEIPT_REQUIRED: ${TELEGRAM_RECEIPT_REQUIRED:-0}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     depends_on:
       db:
         condition: service_healthy
@@ -43,6 +49,32 @@ services:
       timeout: 6s
       retries: 5
       start_period: 40s
+
+  # Sends queued Telegram messages every 10 s and the 18:30 / 18:45 IST daily summaries.
+  scheduler:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DJANGO_ENV: production
+      DEBUG: "0"
+      DATABASE_URL: postgres://${POSTGRES_USER:-squarem}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-squarem}
+      MEDIA_ROOT: /app/media
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_WEBHOOK_PATH_SECRET: ${TELEGRAM_WEBHOOK_PATH_SECRET:-}
+      TELEGRAM_RECEIPT_REQUIRED: ${TELEGRAM_RECEIPT_REQUIRED:-0}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    command: python manage.py run_scheduler
+    volumes:
+      - media:/app/media
 
   web:
     build:

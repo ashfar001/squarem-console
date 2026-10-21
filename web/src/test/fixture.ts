@@ -17,9 +17,10 @@ export function makeWorkspace():Workspace{
   dailyReports:[{id:'r1',projectId:'1',personId:'4',date:'2026-10-18',summary:'Worked on layouts',taskIds:['1'],notes:'',hours:6}],
   devices:[{id:'1',personId:'4',name:'WS-01',os:'Windows 11',lastSeen:'2026-10-19T05:00:00Z',ip:'10.0.0.4',status:'approved'}],
   rates:[{id:'1',personId:'4',effectiveDate:'2026-10-01',hourlyPaise:95000}],
-  expenses:[{id:'1',projectId:'1',date:'2026-10-13',category:'travel',amountPaise:450000,supplier:'Uber',description:'Taxi'}],
+  expenses:[{id:'1',projectId:'1',date:'2026-10-13',category:'travel',amountPaise:450000,supplier:'Uber',description:'Taxi',status:'approved',source:'web',submittedBy:'2',submittedByName:'Mia Manager',decidedBy:'',decidedByName:'',decidedAt:null,rejectReason:''}],
   invoices:[{id:'1',projectId:'1',number:'SQ-2026-0001',issueDate:'2026-10-01',dueDate:'2026-10-10',amountPaise:10000,state:'sent',description:'Design'}],
   payments:[{id:'1',invoiceId:'1',date:'2026-10-10',amountPaise:4000,method:'bank',reference:'REF'}],
+  siteVisits:[],
   finance:{from:'2026-04-01',to:'2026-10-19',projects:rows,totals:{...row('','' ),budgetPaise:sum('budgetPaise'),labourPaise:sum('labourPaise'),expensesPaise:sum('expensesPaise'),costPaise:sum('costPaise'),invoicedPaise:sum('invoicedPaise'),receivedPaise:sum('receivedPaise'),outstandingPaise:sum('outstandingPaise'),overduePaise:0,profitPaise:sum('profitPaise'),labourIncomplete:true}},
  };
 }

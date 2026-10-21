@@ -218,7 +218,43 @@ def expense(e):
         'id': sid(e.id), 'projectId': sid(e.project_id), 'date': iso_date(e.date), 'category': e.category,
         'amountPaise': e.amount_paise, 'supplier': e.vendor, 'description': e.description,
         'receipt': receipt_url(e),
+        # approval workflow (plan 06 T7/T11); `submitted_by` / `decided_by` should be select_related
+        'status': e.status, 'source': e.source, 'submittedBy': sid(e.submitted_by_id),
+        'submittedByName': e.submitted_by.name if e.submitted_by_id and e.submitted_by else '',
+        'decidedBy': sid(e.decided_by_id), 'decidedByName': e.decided_by.name if e.decided_by_id and e.decided_by
+        else '', 'decidedAt': iso(e.decided_at), 'rejectReason': e.reject_reason,
     }
+
+
+# ---- site visits and telegram (plan 06 T5/T11) ----
+
+def visit_photo_url(ph):
+    return f'/api/app/site-visits/photos/{ph.id}/download'
+
+
+def site_visit(v):
+    """`photos` and `worker` / `decided_by` should be prefetched / select_related."""
+    photos = list(v.photos.all())
+    return {
+        'id': sid(v.id), 'personId': sid(v.worker_id), 'personName': v.worker.name if v.worker_id else '',
+        'projectId': sid(v.project_id), 'purpose': v.purpose, 'start': iso(v.started_at), 'end': iso(v.ended_at),
+        'durationSeconds': v.duration_secs,
+        'latitude': float(v.latitude) if v.latitude is not None else None,
+        'longitude': float(v.longitude) if v.longitude is not None else None,
+        'place': v.place_text, 'notes': v.notes, 'status': v.status, 'source': v.source,
+        'needsReview': v.needs_review, 'decidedBy': sid(v.decided_by_id),
+        'decidedByName': v.decided_by.name if v.decided_by_id and v.decided_by else '',
+        'decidedAt': iso(v.decided_at), 'rejectReason': v.reject_reason,
+        'photoCount': len(photos),
+        'photos': [{'id': sid(ph.id), 'url': visit_photo_url(ph), 'createdAt': iso(ph.created_at)} for ph in photos],
+    }
+
+
+def telegram_link(acc):
+    """People item `telegram` block; `acc` is the person's TelegramAccount or None."""
+    if acc is None:
+        return {'linked': False, 'username': '', 'lastSeenAt': None}
+    return {'linked': True, 'username': acc.telegram_username, 'lastSeenAt': iso(acc.last_seen_at or acc.linked_at)}
 
 
 def invoice(i):
@@ -243,6 +279,7 @@ MONEY_KEYS = {
     'cost_paise': 'costPaise', 'invoiced_paise': 'invoicedPaise', 'received_paise': 'receivedPaise',
     'outstanding_paise': 'outstandingPaise', 'overdue_paise': 'overduePaise', 'profit_paise': 'profitPaise',
     'margin_pct': 'marginPct', 'budget_used_pct': 'budgetUsedPct', 'labour_incomplete': 'labourIncomplete',
+    'pending_expenses_paise': 'pendingExpensesPaise', 'pending_expenses_count': 'pendingExpensesCount',
 }
 
 

@@ -38,6 +38,20 @@ class Expense(models.Model):
         EQUIPMENT = 'equipment', 'Equipment'
         FEES = 'fees', 'Fees'
         OTHER = 'other', 'Other'
+        # plan 06 T6: categories offered by the Telegram bot
+        FUEL = 'fuel', 'Fuel'
+        FOOD = 'food', 'Food'
+        ACCOMMODATION = 'accommodation', 'Accommodation'
+        MATERIALS = 'materials', 'Materials'
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        APPROVED = 'approved', 'Approved'
+        REJECTED = 'rejected', 'Rejected'
+
+    class Source(models.TextChoices):
+        WEB = 'web', 'Web'
+        TELEGRAM = 'telegram', 'Telegram'
 
     project = models.ForeignKey('projects.Project', on_delete=models.CASCADE, related_name='expenses')
     date = models.DateField()
@@ -49,6 +63,15 @@ class Expense(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
+    # approval workflow (plan 06 T7): only `approved` rows count in finance totals
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPROVED, db_index=True)
+    source = models.CharField(max_length=10, choices=Source.choices, default=Source.WEB)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='+')
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    reject_reason = models.CharField(max_length=300, blank=True)
 
     class Meta:
         ordering = ['-date', '-id']

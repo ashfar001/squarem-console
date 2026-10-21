@@ -77,7 +77,7 @@ Deployment steps (standard user accounts, Group Policy, scheduled tasks) are add
 | `backend/` | Django + DRF: agent API (`/agent/*`) and manager API (`/api/*`) |
 | `web/`     | React + Vite SQUAREM console on real data (`/api/app/`) |
 | `deploy/`  | Docker Compose stack, Caddyfile, backup script (see [`deploy/README.md`](deploy/README.md)) |
-| `tools/`   | `agent_sim.py`: replays the agent API against any server |
+| `tools/`   | `agent_sim.py`: replays the agent API against any server; `fake_telegram.py` + `telegram_sim.py`: local fake Telegram and bot conversations |
 
 ```sh
 cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -135,6 +135,23 @@ Read from environment variables in `backend/config/settings.py`. With `DJANGO_EN
 | `api_base_url` | agent `config.json` | `https://<your domain>`; see [`docs/agent-linking.md`](docs/agent-linking.md). Real mode needs `mock_api: false`. |
 
 `GET /api/health` returns `{"status":"ok","db":true}` (no sign-in) and is used for monitoring.
+
+### Telegram bot (plan 06)
+
+Workers, managers and admins can use SQUAREM from Telegram: today, hours and limits, tasks, site visits, expenses with a receipt photo, and approvals; managers get alerts and an 18:30 summary. One bot, English, times in IST. Without a token the bot is simply off. Setup, usage and troubleshooting are in [`docs/telegram-bot.md`](docs/telegram-bot.md).
+
+Plan 06 automated acceptance passed: 326 backend tests, 58 web tests plus typecheck/lint/build, Flutter analysis and 115 tests, and two complete local fake Telegram replays. Real Telegram deployment/phone checks remain manual; see [acceptance results](docs/plans/06-telegram-bot/06-acceptance.md).
+
+| Variable | Notes |
+| --- | --- |
+| `TELEGRAM_BOT_TOKEN` | From @BotFather. Empty = bot off. |
+| `TELEGRAM_BOT_USERNAME` | Without `@`, for the link button on the People page. |
+| `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_WEBHOOK_PATH_SECRET` | Two random secrets (`python3 -c "import secrets; print(secrets.token_urlsafe(32))"`). |
+| `TELEGRAM_RECEIPT_REQUIRED` | `1` requires a receipt photo for bot expenses. Default `0`. |
+| `PUBLIC_BASE_URL` | `https://<your domain>`, used by `manage.py telegram_set_webhook`. |
+| `TELEGRAM_API_BASE`, `TELEGRAM_FAKE` | Testing only: point the bot at `tools/fake_telegram.py`, or use the in-process double. |
+
+Production runs a second process, `python manage.py run_scheduler` (the `scheduler` service in the compose files), which sends queued messages and the daily summaries.
 
 ### Web console API (plan 05)
 

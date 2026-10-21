@@ -29,7 +29,12 @@ from . import bootstrap as B
 MEDIA = tempfile.mkdtemp()
 CONTRACTS = settings.BASE_DIR.parent / 'web' / 'src' / 'contracts' / 'index.ts'
 # fields the API adds on top of the contract (I6: overtimeSeconds is new in the contract)
-EXTRA_KEYS = {'Session': {'overtimeSeconds'}}
+EXTRA_KEYS = {'Session': {'overtimeSeconds'},
+              # plan 06 T11 additions (web contracts follow in 06/04)
+              'Expense': {'status', 'source', 'submittedBy', 'submittedByName', 'decidedBy', 'decidedByName',
+                          'decidedAt', 'rejectReason'},
+              'Person': {'telegram'}}
+PLAN06_STATE_KEYS = {'siteVisits', 'telegram'}
 
 
 def contract_fields():
@@ -153,7 +158,7 @@ class BootstrapShapeTest(PopulateMixin, AppBase):
         data = self.boot()
         contracts = contract_fields()
         state = contracts['DemoState']
-        self.assertEqual(set(data) - set(state), {'now', 'today', 'user', 'finance'})
+        self.assertEqual(set(data) - set(state) - PLAN06_STATE_KEYS, {'now', 'today', 'user', 'finance'})
         self.assertEqual(set(state) - set(data), set())
         entity = {'people': 'Person', 'projects': 'Project', 'tasks': 'Task', 'sessions': 'Session',
                   'alerts': 'Alert', 'files': 'ProjectFile', 'dailyReports': 'DailyReport', 'devices': 'Device',
@@ -229,7 +234,7 @@ class BootstrapShapeTest(PopulateMixin, AppBase):
         for u, c in ((self.admin, self.ca), (self.mgr, self.cm)):
             with CaptureQueriesContext(connection) as ctx:
                 self.assertEqual(c.get('/api/app/bootstrap').status_code, 200)
-            self.assertLess(len(ctx.captured_queries), 25, u.username)
+            self.assertLess(len(ctx.captured_queries), 30, u.username)  # plan 06/01: under 30
 
 
 class BootstrapScopeTest(PopulateMixin, AppBase):
@@ -542,7 +547,7 @@ class ExpenseWriteTest(AppBase):
 
     def test_validation_scope(self):
         self.assert_400(self.cm.post('/api/app/expenses', self.body(amountPaise=0), format='json'), 'amountPaise')
-        self.assert_400(self.cm.post('/api/app/expenses', self.body(category='food'), format='json'), 'category')
+        self.assert_400(self.cm.post('/api/app/expenses', self.body(category='groceries'), format='json'), 'category')
         self.assert_400(self.cm.post('/api/app/expenses', self.body(date=today(400)), format='json'), 'date')
         self.assertEqual(self.cm.post('/api/app/expenses', self.body(projectId=str(self.p2.id)),
                                       format='json').status_code, 404)

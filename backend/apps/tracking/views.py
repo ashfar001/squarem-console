@@ -206,7 +206,7 @@ def hours_rows(user, d_from, d_to, group, worker=None, project=None):
 
     def row(key, label):
         return rows.setdefault(key, {'key': key, 'label': label, 'active_secs': 0, 'idle_secs': 0,
-                                     'overtime_secs': 0, 'break_secs': 0, 'apps': {}})
+                                     'overtime_secs': 0, 'break_secs': 0, 'site_secs': 0, 'apps': {}})
 
     def key_for(day, w, p):
         if group == 'day':
@@ -249,6 +249,20 @@ def hours_rows(user, d_from, d_to, group, worker=None, project=None):
         day = timezone.localtime(e.at, tz).date()
         k, label = key_for(day, e.worker, p)
         row(k, label)['break_secs'] += secs
+
+    # plan 06 T5: approved site-visit seconds, by the visit's local start date (not labour cost)
+    from apps.telegram.models import SiteVisit
+    visits = (SiteVisit.objects.filter(project__in=projects, status=SiteVisit.Status.APPROVED,
+                                       ended_at__isnull=False, started_at__gte=start, started_at__lt=end)
+              .select_related('worker', 'project'))
+    if worker:
+        visits = visits.filter(worker_id=worker)
+    if project:
+        visits = visits.filter(project_id=project)
+    for v in visits:
+        day = timezone.localtime(v.started_at, tz).date()
+        k, label = key_for(day, v.worker, v.project)
+        row(k, label)['site_secs'] += v.duration_secs
 
     out = list(rows.values())
     out.sort(key=lambda r: (r['key'] if group == 'day' else r['label'].lower()))

@@ -446,11 +446,13 @@ class CsvTest(RecordsBase):
         self.assertIn('attachment; filename="expenses_', r['Content-Disposition'])
         rows = self.parse(r)
         self.assertEqual(rows[0], ['id', 'project_code', 'project_name', 'date', 'category', 'vendor',
-                                   'description', 'amount_paise', 'amount_rupees'])
+                                   'description', 'amount_paise', 'amount_rupees', 'status', 'source',
+                                   'submitted_by'])
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[1][6], 'a,b "q"')
         self.assertEqual(rows[1][5], "'=cmd()")
-        self.assertEqual(rows[1][7:], ['123456', '1234.56'])
+        self.assertEqual(rows[1][7:9], ['123456', '1234.56'])
+        self.assertEqual(rows[1][9:11], ['approved', 'web'])
         self.assertEqual(len(self.parse(self.ca.get('/api/finance/export.csv?kind=expenses'))), 3)
 
     def test_range_and_project_params(self):

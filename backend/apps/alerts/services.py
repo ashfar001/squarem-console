@@ -24,10 +24,16 @@ def safe_raise_alert(*args, **kwargs):
     """`raise_alert` for agent request paths: an alert failure must never break the agent call."""
     try:
         with transaction.atomic():  # keep a failure from poisoning the caller's transaction
-            return raise_alert(*args, **kwargs)
+            alert = raise_alert(*args, **kwargs)
     except Exception:  # noqa: BLE001
         log.exception('Could not raise alert %s', kwargs.get('key') or (args[4] if len(args) > 4 else ''))
         return None
+    try:  # plan 06: tell managers and admins on Telegram (deduplicated, best effort)
+        from apps.telegram import notify
+        notify.on_alert(alert)
+    except Exception:  # noqa: BLE001
+        log.exception('Telegram alert notification failed')
+    return alert
 
 
 def acknowledge(alert, user):

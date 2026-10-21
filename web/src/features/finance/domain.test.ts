@@ -17,3 +17,11 @@ describe('invoice lifecycle',()=>{
  it('validates unique numbers, dates and positive paise; a blank number is auto-numbered by the server',()=>{expect(validateInvoice({...invoice,id:'new'},[invoice])).toContain('unique');expect(validateInvoice({...invoice,id:'',number:''},[invoice])).toBe('');expect(validateInvoice({...invoice,dueDate:'2026-09-30'},[])).toContain('Due date');expect(validateInvoice({...invoice,amountPaise:0},[])).toContain('positive')});
  it('rejects overpayment, draft payments and future dates',()=>{expect(validatePayment({...payment,amountPaise:10001},invoice,[],TODAY)).toContain('outstanding');expect(validatePayment(payment,{...invoice,state:'draft'},[],TODAY)).toContain('sent');expect(validatePayment({...payment,date:'2026-10-20'},invoice,[],TODAY)).toContain('future');expect(validatePayment(payment,invoice,[],TODAY)).toBe('')});
 });
+describe('pending approval totals',()=>{
+ it('sums the server pending figures for the chosen projects',()=>{
+  const f=makeWorkspace().finance;f.projects[0].pendingExpensesPaise=5000;f.projects[0].pendingExpensesCount=2;f.projects[1].pendingExpensesPaise=700;f.projects[1].pendingExpensesCount=1;
+  expect(financeTotals(f,new Set(['1','2']))).toMatchObject({pendingPaise:5700,pendingCount:3});
+  expect(financeTotals(f,new Set(['2']))).toMatchObject({pendingPaise:700,pendingCount:1});
+  expect(financeTotals(makeWorkspace().finance,new Set(['1']))).toMatchObject({pendingPaise:0,pendingCount:0});
+ });
+});

@@ -25,6 +25,8 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 
 Generate the secret key with `python3 -c "import secrets; print(secrets.token_urlsafe(64))"`. The app refuses to start without it.
 
+A second container, `scheduler`, runs `python manage.py run_scheduler` (Telegram messages and daily summaries). It needs no ports. The Telegram variables in `deploy/.env` are optional; see `docs/telegram-bot.md`.
+
 The `app` container runs `migrate`, then `bootstrap_admin`, then gunicorn. Production starts empty: no demo data.
 
 ## 4. First admin

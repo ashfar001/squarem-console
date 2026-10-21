@@ -55,6 +55,10 @@ def filter_expenses(qs, params):
         if c not in Expense.Category.values:
             raise serializers.ValidationError({'detail': 'Unknown category'})
         qs = qs.filter(category=c)
+    if st := params.get('status'):
+        if st not in Expense.Status.values:
+            raise serializers.ValidationError({'detail': 'Unknown status'})
+        qs = qs.filter(status=st)
     return _dated(qs, params, 'date')
 
 

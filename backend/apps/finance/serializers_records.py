@@ -48,8 +48,10 @@ class ExpenseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Expense
         fields = ['id', 'project', 'project_code', 'date', 'category', 'amount_paise', 'vendor', 'description',
-                  'receipt', 'has_receipt', 'receipt_url', 'receipt_name', 'created_by_name', 'created_at']
-        read_only_fields = ['created_at']
+                  'receipt', 'has_receipt', 'receipt_url', 'receipt_name', 'created_by_name', 'created_at',
+                  'status', 'source', 'submitted_by', 'decided_by', 'decided_at', 'reject_reason']
+        read_only_fields = ['created_at', 'status', 'source', 'submitted_by', 'decided_by', 'decided_at',
+                            'reject_reason']
 
     def get_has_receipt(self, o):
         return bool(o.receipt)

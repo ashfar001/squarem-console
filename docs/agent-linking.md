@@ -1,6 +1,6 @@
 # Linking an office PC (the agent) to the server
 
-The agent needs exactly one setting: the address of your SQUAREM server. Everything else is done in the web console.
+The agent needs exactly one setting: the address of your SQUAREM server. For this deployment use `https://www.app.squarem.in`. Everything else is done in the web console. There is no shared API key in the agent; each worker signs in with their employee ID and PIN after an admin approves the PC.
 
 ## Steps
 
@@ -9,7 +9,7 @@ The agent needs exactly one setting: the address of your SQUAREM server. Everyth
 3. **Point the agent at the server.** On the office PC open `%ProgramData%\ConsultAgent\config.json` (the file is created on the first run of the agent) and set the address. Change only this line and keep every other key as it is:
 
    ```json
-   "api_base_url": "https://squarem.example.com",
+   "api_base_url": "https://www.app.squarem.in",
    ```
 
    Also make sure `"mock_api": false`. Use `https://`, no path and no trailing `/agent`. Save the file and restart the agent.
@@ -23,7 +23,7 @@ The agent needs exactly one setting: the address of your SQUAREM server. Everyth
 From any computer with Python 3:
 
 ```sh
-python3 tools/agent_sim.py --base-url https://squarem.example.com \
+python3 tools/agent_sim.py --base-url https://www.app.squarem.in \
   --admin-user admin --admin-pass '<password>' --employee-id SIM001 --pin 482913 --device-id sim-pc-1 --approve
 ```
 

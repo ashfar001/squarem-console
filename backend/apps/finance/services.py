@@ -4,7 +4,8 @@ from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
-from django.db.models import Sum
+from django.db import transaction
+from django.db.models import Count, Sum
 from django.utils import timezone
 
 from .models import AuditLog, Expense, Invoice, Payment, WorkerRate
@@ -195,7 +196,8 @@ def invoice_received(invoice_ids):
 def _empty_money():
     return {'budget_paise': 0, 'labour_paise': 0, 'expenses_paise': 0, 'cost_paise': 0, 'invoiced_paise': 0,
             'received_paise': 0, 'outstanding_paise': 0, 'overdue_paise': 0, 'profit_paise': 0,
-            'margin_pct': None, 'budget_used_pct': None, 'labour_incomplete': False}
+            'margin_pct': None, 'budget_used_pct': None, 'labour_incomplete': False,
+            'pending_expenses_paise': 0, 'pending_expenses_count': 0}
 
 
 def _derive(t):
@@ -215,8 +217,15 @@ def _totals_for(projects, date_from, date_to, today, by_worker=False, detail=Fal
     ids = [p.id for p in projects]
     labour = labour_cost(ids, date_from, date_to, by_worker=by_worker)
 
-    exp = Expense.objects.filter(project_id__in=ids, date__gte=date_from, date__lte=date_to)
-    exp_total = {r['project_id']: r['s'] for r in exp.values('project_id').annotate(s=Sum('amount_paise'))}
+    in_range = Expense.objects.filter(project_id__in=ids, date__gte=date_from, date__lte=date_to)
+    exp = in_range.filter(status=Expense.Status.APPROVED)  # plan 06 T7: cost counts approved expenses only
+    exp_total, pending = {}, {}
+    for r in (in_range.filter(status__in=(Expense.Status.APPROVED, Expense.Status.PENDING))
+              .values('project_id', 'status').annotate(s=Sum('amount_paise'), n=Count('id')).order_by()):
+        if r['status'] == Expense.Status.APPROVED:
+            exp_total[r['project_id']] = r['s'] or 0
+        else:
+            pending[r['project_id']] = (r['s'] or 0, r['n'])
 
     invoices = list(Invoice.objects.filter(project_id__in=ids, issue_date__gte=date_from, issue_date__lte=date_to)
                     .exclude(status=Invoice.Status.VOID))
@@ -229,6 +238,7 @@ def _totals_for(projects, date_from, date_to, today, by_worker=False, detail=Fal
         t['labour_paise'] = labour[p.id]['labour_paise']
         t['labour_incomplete'] = labour[p.id]['labour_incomplete']
         t['expenses_paise'] = exp_total.get(p.id, 0) or 0
+        t['pending_expenses_paise'], t['pending_expenses_count'] = pending.get(p.id, (0, 0))
         out[p.id] = {'t': t, 'labour': labour[p.id]}
     for inv in invoices:
         t = out[inv.project_id]['t']
@@ -266,6 +276,11 @@ def _totals_for(projects, date_from, date_to, today, by_worker=False, detail=Fal
     return out
 
 
+# money keys summed over projects for a portfolio total (the rest are derived)
+SUMMED_KEYS = ('budget_paise', 'labour_paise', 'expenses_paise', 'invoiced_paise', 'received_paise', 'overdue_paise',
+               'pending_expenses_paise', 'pending_expenses_count')
+
+
 def _project_row(p, t):
     return {'id': p.id, 'code': p.code, 'name': p.name, 'client': p.client, **t}
 
@@ -296,8 +311,7 @@ def portfolio_totals(user, date_from, date_to, today=None):
     for p in projects:
         t = per[p.id]['t']
         rows.append(_project_row(p, t))
-        for k in ('budget_paise', 'labour_paise', 'expenses_paise', 'invoiced_paise', 'received_paise',
-                  'overdue_paise'):
+        for k in SUMMED_KEYS:
             totals[k] += t[k]
         if t['budget_paise']:
             budgeted_cost += t['cost_paise']
@@ -306,3 +320,97 @@ def portfolio_totals(user, date_from, date_to, today=None):
     # portfolio budget use only counts projects that have a budget
     totals['budget_used_pct'] = pct(budgeted_cost, totals['budget_paise'])
     return {'from': date_from.isoformat(), 'to': date_to.isoformat(), 'totals': totals, 'projects': rows}
+
+
+# ---- approval workflow (plan 06 T7) ----
+
+class DecisionError(Exception):
+    """A decision that is not allowed. `status` is the HTTP status the API answers with
+    (400 bad input, 403 role, 404 out of scope, 409 business rule)."""
+
+    def __init__(self, status, detail):
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
+
+
+class Decision:
+    """Result of `decide_expense` / `decide_site_visit`: the (re-read) object, whether it was already
+    decided before this call (`already=True` means nothing changed) and its status now."""
+
+    def __init__(self, obj, already):
+        self.obj = obj
+        self.already = already
+        self.status = obj.status
+        self.decided_by = getattr(obj, 'decided_by', None)
+
+    def __repr__(self):
+        return f'Decision({type(self.obj).__name__} #{self.obj.pk} {self.status}, already={self.already})'
+
+
+def check_decider(actor, project, submitter_id):
+    """Admin, or a manager of `project`; never the submitter; workers never. Raises DecisionError."""
+    from apps.projects.scoping import scoped_projects
+
+    role = getattr(actor, 'role', None)
+    if role not in ('admin', 'manager') or not getattr(actor, 'is_active', False):
+        raise DecisionError(403, 'Only admins and project managers can approve or reject.')
+    if not scoped_projects(actor).filter(pk=project.pk).exists():
+        raise DecisionError(404, 'Not found.')
+    if submitter_id is not None and submitter_id == actor.pk:
+        raise DecisionError(409, 'You cannot approve or reject your own submission.')
+
+
+def clean_reason(approve, reason):
+    reason = (reason or '').strip() if isinstance(reason, str) or reason is None else None
+    if reason is None:
+        raise DecisionError(400, 'Reason must be text.')
+    if not approve and not reason:
+        raise DecisionError(400, 'A reason is required to reject.')
+    if len(reason) > 300:
+        raise DecisionError(400, 'Reason must be at most 300 characters.')
+    return reason if not approve else ''
+
+
+def notify_decision(kind, obj):
+    """Tell the submitter through Telegram after commit, if the notifications module exists (plan 06/03).
+    Best effort: never raises into the caller."""
+    def _send():
+        try:
+            from apps.telegram import notify  # noqa: WPS433 (optional module, slice 03)
+        except Exception:
+            return
+        try:
+            fn = getattr(notify, 'on_decision', None)
+            if fn:
+                fn(kind, obj)
+        except Exception:  # pragma: no cover - best effort
+            import logging
+            logging.getLogger(__name__).exception('telegram on_decision failed')
+    try:
+        transaction.on_commit(_send)
+    except Exception:  # pragma: no cover
+        pass
+
+
+def decide_expense(expense, actor, approve, reason=''):
+    """Approve or reject a pending expense (T7). Rules: admin or manager of the project (403 role, 404 out of
+    scope), never the submitter (409), reject needs a reason (400). Idempotent: an already decided expense
+    returns `Decision(already=True)` and changes nothing. Writes an AuditLog row and (after commit) asks
+    `apps.telegram.notify.on_decision('expense', expense)` to tell the submitter, when that module exists."""
+    check_decider(actor, expense.project, expense.submitted_by_id)
+    with transaction.atomic():
+        e = (Expense.objects.select_for_update().select_related('project', 'decided_by', 'submitted_by')
+             .get(pk=expense.pk))
+        if e.status != Expense.Status.PENDING:
+            return Decision(e, already=True)
+        reason = clean_reason(approve, reason)
+        e.status = Expense.Status.APPROVED if approve else Expense.Status.REJECTED
+        e.decided_by = actor
+        e.decided_at = timezone.now()
+        e.reject_reason = reason
+        e.save(update_fields=['status', 'decided_by', 'decided_at', 'reject_reason'])
+        audit(actor, 'update', e, f'Expense #{e.pk} {e.amount_paise} paise ({e.project.code}) '
+              + ('approved' if approve else f'rejected: {reason}'), e.project)
+    notify_decision('expense', e)
+    return Decision(e, already=False)

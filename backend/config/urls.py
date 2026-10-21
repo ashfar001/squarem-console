@@ -76,6 +76,8 @@ urlpatterns = [
     path('api/health', health_view),
     # app api (05)
     path('api/app/', include('apps.appapi.urls')),
+    # telegram bot (06)
+    path('api/telegram/', include('apps.telegram.urls')),
     path('api/', include(router.urls)),
 ]
 if settings.DEBUG:

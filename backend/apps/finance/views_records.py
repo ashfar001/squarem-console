@@ -63,7 +63,8 @@ class ExpenseViewSet(ScopedRecordViewSet):
             raise Http404
 
     def perform_create(self, serializer):
-        e = serializer.save(created_by=self.request.user)
+        # web entries by admins/managers are approved on creation (plan 06 T7; model default)
+        e = serializer.save(created_by=self.request.user, submitted_by=self.request.user)
         write(self.request.user, 'create', e,
               f'Expense {e.category} {e.amount_paise} paise on {e.date} ({e.project.code})', e.project)
 

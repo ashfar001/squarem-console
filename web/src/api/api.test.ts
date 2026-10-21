@@ -27,3 +27,26 @@ describe('actions then refresh',()=>{
  it('explains bare 404 and 403 answers',()=>{expect(errorText(new ApiError(404,'Not found.'))).toMatch(/no longer available/);expect(errorText(new ApiError(403,'You do not have permission to perform this action.'))).toMatch(/^Not allowed: /)});
  it('surfaces server business-rule errors from an action',async()=>{fetchMock.mockResolvedValue(json(409,{detail:'Only sent invoices accept payments.',errors:{}}));const error=await actions.createPayment({invoiceId:'1',date:'2026-10-19',amountPaise:1,method:'bank',reference:''}).catch(e=>e) as ApiError;expect(error.status).toBe(409);expect(errorText(error)).toBe('Only sent invoices accept payments.')});
 });
+describe('plan 06 actions',()=>{
+ const calls=()=>fetchMock.mock.calls.map(c=>[c[0],c[1].method,c[1].body]);
+ it('approves and rejects expenses and visits on the right endpoints',async()=>{
+  fetchMock.mockImplementation(async()=>json(200,{id:'1',status:'approved',already:false}));
+  await actions.approveExpense('1');await actions.rejectExpense('1','Blurry bill');await actions.approveVisit('3');await actions.rejectVisit('3','Wrong site');
+  expect(calls()).toEqual([['/api/app/expenses/1/approve','POST','{}'],['/api/app/expenses/1/reject','POST','{"reason":"Blurry bill"}'],['/api/app/site-visits/3/approve','POST','{}'],['/api/app/site-visits/3/reject','POST','{"reason":"Wrong site"}']]);
+ });
+ it('returns the already flag when someone decided first',async()=>{fetchMock.mockResolvedValue(json(200,{id:'1',status:'approved',decidedByName:'Ada',already:true}));const r=await actions.approveExpense('1');expect(r.already).toBe(true)});
+ it('surfaces 409 and 400 decision errors',async()=>{
+  fetchMock.mockResolvedValueOnce(json(409,{detail:'You cannot decide your own submission.'}));
+  expect(errorText(await actions.approveExpense('1').catch(e=>e))).toBe('You cannot decide your own submission.');
+  fetchMock.mockResolvedValueOnce(json(400,{detail:'A reason is required.',errors:{reason:'Enter a reason.'}}));
+  expect(errorText(await actions.rejectExpense('1','').catch(e=>e))).toContain('Enter a reason.');
+ });
+ it('creates, unlinks and tests telegram',async()=>{
+  fetchMock.mockResolvedValueOnce(json(201,{code:'K7MQ2XRA',expiresAt:'2026-10-22T00:00:00Z',link:null})).mockResolvedValueOnce(json(200,{unlinked:true})).mockResolvedValueOnce(json(201,{queued:true,outboxId:'1',configured:false}));
+  expect((await actions.createTelegramCode('7')).code).toBe('K7MQ2XRA');
+  expect((await actions.unlinkTelegram('7')).unlinked).toBe(true);
+  expect((await actions.sendTelegramTest()).queued).toBe(true);
+  expect(calls().map(c=>c.slice(0,2))).toEqual([['/api/app/people/7/telegram-code','POST'],['/api/app/people/7/telegram','DELETE'],['/api/app/telegram/test','POST']]);
+ });
+ it('fetches a visit photo with the token as a blob',async()=>{fetchMock.mockResolvedValue(new Response('img',{status:200,headers:{'Content-Type':'image/jpeg'}}));const blob=await actions.downloadVisitPhoto('/api/app/site-visits/photos/5/download');expect(blob.size).toBe(3);expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Token abc')});
+});

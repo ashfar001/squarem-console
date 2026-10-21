@@ -46,6 +46,7 @@ export const get=<T>(path:string,signal?:AbortSignal)=>request<T>(path,{signal})
 export const post=<T>(path:string,json?:unknown,auth=true)=>request<T>(path,{method:'POST',json:json??{},auth});
 export const put=<T>(path:string,json:unknown)=>request<T>(path,{method:'PUT',json});
 export const patch=<T>(path:string,json:unknown)=>request<T>(path,{method:'PATCH',json});
+export const del=<T>(path:string)=>request<T>(path,{method:'DELETE'});
 export const postForm=<T>(path:string,form:FormData,method='POST')=>request<T>(path,{method,form});
 /** Authenticated binary fetch for receipts and file versions. */
 export async function fetchBlob(path:string){const response=await send(path);return {blob:await response.blob(),disposition:response.headers.get('Content-Disposition')||''}}

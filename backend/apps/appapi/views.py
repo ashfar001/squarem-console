@@ -25,7 +25,10 @@ from apps.finance.audit import diff_summary, snapshot
 from apps.finance.models import Expense, Invoice, WorkerRate
 from apps.finance.serializers_records import (Conflict, ExpenseSerializer, InvoiceSerializer, PayloadTooLarge,
                                               PaymentSerializer)
-from apps.finance.services import BadRange, audit
+from apps.finance.services import BadRange, DecisionError, audit, decide_expense
+from apps.projects.scoping import scoped_workers
+from apps.telegram import services as tg
+from apps.telegram.models import SiteVisit, SiteVisitPhoto, TelegramAccount
 from apps.finance.views import first_error
 from apps.projects.models import Assignment, Project, Task
 
@@ -362,7 +365,8 @@ def expense_input(request):
 
 
 def expense_queryset(user):
-    return Expense.objects.filter(project__in=projects_qs(user)).select_related('project')
+    return Expense.objects.filter(project__in=projects_qs(user)).select_related('project', 'submitted_by',
+                                                                                 'decided_by')
 
 
 class ExpensesView(AppView):
@@ -371,7 +375,8 @@ class ExpensesView(AppView):
         ser = ExpenseSerializer(data={**expense_input(request), 'project': p.pk})
         ser.is_valid(raise_exception=True)
         with transaction.atomic():
-            e = ser.save(created_by=request.user)
+            # entered in the web by an admin/manager -> approved (plan 06 T7; model default)
+            e = ser.save(created_by=request.user, submitted_by=request.user)
             audit(request.user, 'create', e,
                   f'Expense {e.category} {e.amount_paise} paise on {e.date} ({p.code})', p)
         return Response(S.expense(e), status=201)
@@ -612,3 +617,185 @@ class VersionDownloadView(AppView):
         if v is None:
             raise Http404
         return file_download_response(v)
+
+
+# ---- approvals (plan 06 T7/T11) ----
+
+def decision_response(fn, serialize):
+    """Run a decide_* call and answer: 200 with the entity plus `already`, or the DecisionError status."""
+    try:
+        d = fn()
+    except DecisionError as e:
+        if e.status == 404:
+            raise Http404
+        if e.status == 400:
+            return Response({'detail': e.detail, 'errors': {'reason': e.detail}}, status=400)
+        return Response({'detail': e.detail}, status=e.status)
+    return Response({**serialize(d.obj), 'already': d.already})
+
+
+def reason_of(request):
+    reason = body(request).get('reason', '')
+    return reason if isinstance(reason, str) else None
+
+
+class ExpenseDecideView(AppView):
+    """POST expenses/<id>/approve, POST expenses/<id>/reject {reason}."""
+    approve = True
+
+    def post(self, request, pk):
+        e = expense_queryset(request.user).filter(pk=pk).first()
+        if e is None:
+            raise Http404
+        reason = '' if self.approve else reason_of(request)
+        return decision_response(lambda: decide_expense(e, request.user, self.approve, reason),
+                                 lambda obj: S.expense(expense_queryset(request.user).get(pk=obj.pk)))
+
+
+# ---- site visits (plan 06 T5/T11) ----
+
+def visit_queryset(user):
+    return (SiteVisit.objects.filter(project__in=projects_qs(user))
+            .select_related('worker', 'project', 'decided_by').prefetch_related('photos'))
+
+
+def _id_param(params, key, errors):
+    v = params.get(key)
+    if v in (None, ''):
+        return None
+    pid = as_id(v)
+    if not pid or pid < 1:
+        errors.add(key, f'{key} must be an id.')
+        return None
+    return pid
+
+
+def _date_param(params, key, errors):
+    from datetime import datetime
+    v = params.get(key)
+    if not v:
+        return None
+    try:
+        return datetime.strptime(v, '%Y-%m-%d').date()
+    except ValueError:
+        errors.add(key, 'Use YYYY-MM-DD.')
+        return None
+
+
+class SiteVisitsView(AppView):
+    """GET site-visits?worker&project&status&from&to (scoped; newest first; at most 500)."""
+
+    def get(self, request):
+        from datetime import datetime, time, timedelta
+        q = request.query_params
+        e = Errors()
+        worker, project = _id_param(q, 'worker', e), _id_param(q, 'project', e)
+        status = q.get('status') or None
+        if status and status not in SiteVisit.Status.values:
+            e.add('status', 'Status must be open, pending, approved or rejected.')
+        d_from, d_to = _date_param(q, 'from', e), _date_param(q, 'to', e)
+        if d_from and d_to and d_to < d_from:
+            e.add('to', 'to must not be before from.')
+        e.raise_if_any()
+        qs = visit_queryset(request.user)
+        if worker:
+            qs = qs.filter(worker_id=worker)
+        if project:
+            qs = qs.filter(project_id=project)
+        if status:
+            qs = qs.filter(status=status)
+        tz = timezone.get_current_timezone()
+        if d_from:
+            qs = qs.filter(started_at__gte=timezone.make_aware(datetime.combine(d_from, time.min), tz))
+        if d_to:
+            qs = qs.filter(started_at__lt=timezone.make_aware(datetime.combine(d_to + timedelta(days=1), time.min),
+                                                              tz))
+        return Response([S.site_visit(v) for v in qs.order_by('-started_at', '-id')[:500]])
+
+
+class SiteVisitDetailView(AppView):
+    def get(self, request, pk):
+        v = visit_queryset(request.user).filter(pk=pk).first()
+        if v is None:
+            raise Http404
+        return Response(S.site_visit(v))
+
+
+class SiteVisitDecideView(AppView):
+    approve = True
+
+    def post(self, request, pk):
+        v = visit_queryset(request.user).filter(pk=pk).first()
+        if v is None:
+            raise Http404
+        reason = '' if self.approve else reason_of(request)
+        return decision_response(lambda: tg.decide_site_visit(v, request.user, self.approve, reason),
+                                 lambda obj: S.site_visit(visit_queryset(request.user).get(pk=obj.pk)))
+
+
+class SiteVisitPhotoView(AppView):
+    def get(self, request, pk):
+        ph = SiteVisitPhoto.objects.filter(pk=pk, visit__project__in=projects_qs(request.user)).first()
+        if ph is None or not ph.file:
+            raise Http404
+        try:
+            fh = ph.file.open('rb')
+        except FileNotFoundError:
+            raise Http404
+        resp = FileResponse(fh, filename=os.path.basename(ph.file.name))
+        resp['X-Content-Type-Options'] = 'nosniff'
+        return resp
+
+
+# ---- telegram linking and status (plan 06 T2/T11) ----
+
+def telegram_target(user, pk):
+    """The person the caller may link/unlink: admin any person; a manager only workers on their projects
+    (someone else they can see -> 403, anyone else -> 404)."""
+    w = Worker.objects.filter(pk=pk).first() if as_id(pk) else None
+    if w is None:
+        raise Http404
+    if is_admin(user):
+        return w
+    if not people_qs(user).filter(pk=w.pk).exists():
+        raise Http404
+    if w.role != 'worker' or not scoped_workers(user).filter(pk=w.pk).exists():
+        raise PermissionDenied('Managers can link only the workers on their projects.')
+    return w
+
+
+class PersonTelegramCodeView(AppView):
+    """POST people/<id>/telegram-code -> {code, expiresAt, link} (shown once)."""
+
+    def post(self, request, pk):
+        w = telegram_target(request.user, pk)
+        if not w.is_active:
+            raise Conflict('This person is disabled.')
+        code, expires = tg.create_link_code(w, request.user)
+        return Response({'code': code, 'expiresAt': S.iso(expires), 'link': tg.start_link(code)}, status=201)
+
+
+class PersonTelegramView(AppView):
+    """DELETE people/<id>/telegram -> {unlinked: bool}."""
+
+    def delete(self, request, pk):
+        w = telegram_target(request.user, pk)
+        return Response({'unlinked': tg.unlink(w, actor=request.user)})
+
+
+class TelegramStatusView(AdminView):
+    def get(self, request):
+        return Response(tg.telegram_status())
+
+
+class TelegramTestView(AdminView):
+    """POST telegram/test: queue "SQUAREM test message" to the caller's linked chat (409 when not linked)."""
+
+    def post(self, request):
+        acc = TelegramAccount.objects.filter(person=request.user, active=True).first()
+        if acc is None:
+            raise Conflict('Link your own Telegram first.')
+        row = tg.enqueue(acc.chat_id, 'SQUAREM test message')
+        if row is None:
+            return Response({'detail': 'Could not queue the message.'}, status=500)
+        return Response({'queued': True, 'outboxId': S.sid(row.pk), 'configured': tg.is_configured()}, status=201)

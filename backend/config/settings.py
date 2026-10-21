@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'apps.finance',
     'apps.alerts',
     'apps.appapi',
+    'apps.telegram',
 ]
 
 MIDDLEWARE = [

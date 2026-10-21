@@ -1,5 +1,5 @@
-import type {Alert,FinanceSummary,CostRate,Device,Expense,Invoice,Payment,Person,Project,ProjectFile,Task} from '../contracts';
-import {fetchBlob,get,patch,post,postForm,put} from './client';
+import type {Alert,ExpenseInput,SiteVisit,TelegramCode,FinanceSummary,CostRate,Device,Expense,Invoice,Payment,Person,Project,ProjectFile,Task} from '../contracts';
+import {del,fetchBlob,get,patch,post,postForm,put} from './client';
 import type {PersonInput,PersonPatch,UploadInput} from './types';
 const base='/api/app';
 type Id=string;
@@ -20,14 +20,14 @@ export const acknowledgeAlert=(id:Id)=>post<Alert>(`${base}/alerts/${id}/acknowl
 // finance
 /** The bootstrap finance block for another date range (inclusive, at most 366 days). */
 export const loadFinance=(from:string,to:string)=>get<FinanceSummary>(`${base}/finance?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
-export function expenseBody(expense:Omit<Expense,'id'|'receipt'>,receipt?:File|null){
+export function expenseBody(expense:ExpenseInput,receipt?:File|null){
  if(!receipt)return null;
  const form=new FormData();
  form.set('projectId',expense.projectId);form.set('date',expense.date);form.set('category',expense.category);form.set('amountPaise',String(expense.amountPaise));form.set('supplier',expense.supplier);form.set('description',expense.description);form.set('receipt',receipt);
  return form;
 }
-export function createExpense(expense:Omit<Expense,'id'|'receipt'>,receipt?:File|null){const form=expenseBody(expense,receipt);return form?postForm<Expense>(`${base}/expenses`,form):post<Expense>(`${base}/expenses`,expense)}
-export function saveExpense(id:Id,expense:Omit<Expense,'id'|'receipt'>,receipt?:File|null){const form=expenseBody(expense,receipt);return form?postForm<Expense>(`${base}/expenses/${id}`,form,'PUT'):put<Expense>(`${base}/expenses/${id}`,expense)}
+export function createExpense(expense:ExpenseInput,receipt?:File|null){const form=expenseBody(expense,receipt);return form?postForm<Expense>(`${base}/expenses`,form):post<Expense>(`${base}/expenses`,expense)}
+export function saveExpense(id:Id,expense:ExpenseInput,receipt?:File|null){const form=expenseBody(expense,receipt);return form?postForm<Expense>(`${base}/expenses/${id}`,form,'PUT'):put<Expense>(`${base}/expenses/${id}`,expense)}
 export const createInvoice=(invoice:Omit<Invoice,'id'|'state'>)=>post<Invoice>(`${base}/invoices`,{...invoice,state:'draft'});
 export const saveInvoice=(invoice:Invoice)=>put<Invoice>(`${base}/invoices/${invoice.id}`,invoice);
 export const sendInvoice=(id:Id)=>post<Invoice>(`${base}/invoices/${id}/send`);
@@ -46,3 +46,15 @@ export async function viewReceipt(url:string){
  try{const {blob}=await fetchBlob(url);const objectUrl=URL.createObjectURL(blob);if(tab)tab.location.href=objectUrl;else window.open(objectUrl,'_blank');setTimeout(()=>URL.revokeObjectURL(objectUrl),60000)}
  catch(error){tab?.close();throw error}
 }
+// approvals (plan 06): the server answers with the entity plus `already` when someone decided first
+export type Decided<T>=T&{already:boolean};
+export const approveExpense=(id:Id)=>post<Decided<Expense>>(`${base}/expenses/${id}/approve`);
+export const rejectExpense=(id:Id,reason:string)=>post<Decided<Expense>>(`${base}/expenses/${id}/reject`,{reason});
+export const approveVisit=(id:Id)=>post<Decided<SiteVisit>>(`${base}/site-visits/${id}/approve`);
+export const rejectVisit=(id:Id,reason:string)=>post<Decided<SiteVisit>>(`${base}/site-visits/${id}/reject`,{reason});
+/** The authenticated bytes of a site visit photo (thumbnails are shown from a blob URL). */
+export async function downloadVisitPhoto(url:string){const {blob}=await fetchBlob(url);return blob}
+// telegram
+export const createTelegramCode=(personId:Id)=>post<TelegramCode>(`${base}/people/${personId}/telegram-code`);
+export const unlinkTelegram=(personId:Id)=>del<{unlinked:boolean}>(`${base}/people/${personId}/telegram`);
+export const sendTelegramTest=()=>post<{queued:boolean;outboxId:string;configured:boolean}>(`${base}/telegram/test`);

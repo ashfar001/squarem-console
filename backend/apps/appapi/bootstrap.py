@@ -12,6 +12,8 @@ from apps.finance.permissions import strip_for_role
 from apps.finance import services as fs
 from apps.finance.services import BadRange, parse_range
 from apps.projects.models import Assignment, Task
+from apps.telegram.models import SiteVisit, TelegramAccount
+from apps.telegram.services import telegram_status
 from apps.tracking.models import AgentEvent, Heartbeat, WorkSession
 
 from . import serializers as S
@@ -129,7 +131,8 @@ def month_series(projects, per, expenses, invoices, payments, date_from, date_to
             if m in series[p.id]:
                 series[p.id][m]['labour_paise'] += paise
     for e in expenses:
-        if e.project_id in series and date_from <= e.date <= date_to:
+        if (e.project_id in series and date_from <= e.date <= date_to
+                and e.status == Expense.Status.APPROVED):  # plan 06 T7: approved only
             series[e.project_id][fs.month_key(e.date)]['expenses_paise'] += e.amount_paise
     in_range = {}
     for i in invoices:
@@ -162,8 +165,7 @@ def portfolio(projects, date_from, date_to, today, expenses=None, invoices=None,
         if by_month is not None:
             row['by_month'] = by_month[p.id]
         rows.append(row)
-        for k in ('budget_paise', 'labour_paise', 'expenses_paise', 'invoiced_paise', 'received_paise',
-                  'overdue_paise'):
+        for k in fs.SUMMED_KEYS:
             totals[k] += t[k]
         if t['budget_paise']:
             budgeted_cost += t['cost_paise']
@@ -195,14 +197,21 @@ def build(user, params):
     files = (ProjectFile.objects.filter(project_id__in=project_ids).order_by('path')
              .prefetch_related(Prefetch('versions', queryset=FileVersion.objects.order_by('-version'))))
     reports = reports_qs(user).order_by('-date', '-id')
-    expenses = list(Expense.objects.filter(project_id__in=project_ids))
+    expenses = list(Expense.objects.filter(project_id__in=project_ids).select_related('submitted_by', 'decided_by'))
     invoices = list(Invoice.objects.filter(project_id__in=project_ids))
     payments = list(Payment.objects.filter(invoice__project_id__in=project_ids))
 
     summary = strip_for_role(user, portfolio(projects, d_from, d_to, today, expenses, invoices, payments))
-    return {
+    visits = (SiteVisit.objects.filter(project_id__in=project_ids)
+              .filter(Q(started_at__gte=now - timedelta(days=SESSION_WINDOW_DAYS))
+                      | Q(status__in=(SiteVisit.Status.OPEN, SiteVisit.Status.PENDING)))
+              .select_related('worker', 'decided_by').prefetch_related('photos').order_by('-started_at', '-id'))
+    tg_visible = telegram_visible(user, people)
+    accounts = ({a.person_id: a for a in TelegramAccount.objects.filter(person_id__in=tg_visible)}
+                if tg_visible else {})
+    out = {
         'now': S.iso(now), 'today': today.isoformat(), 'user': S.person(user),
-        'people': [S.person(w) for w in people],
+        'people': [person_row(w, tg_visible, accounts) for w in people],
         'projects': [S.project(p) for p in projects],
         'tasks': [S.task(t) for t in tasks],
         'sessions': session_rows(sessions, now),
@@ -215,7 +224,25 @@ def build(user, params):
         'invoices': [S.invoice(i) for i in invoices],
         'payments': [S.payment(p) for p in payments],
         'finance': S.finance(summary),
+        'siteVisits': [S.site_visit(v) for v in visits],
     }
+    if admin:
+        out['telegram'] = telegram_status()
+    return out
+
+
+def telegram_visible(user, people):
+    """Ids whose Telegram link status the caller may see: admins everyone; managers the workers they can
+    see and themselves (plan 06 T11)."""
+    if is_admin(user):
+        return {w.id for w in people}
+    return {w.id for w in people if w.role == 'worker' or w.id == user.id}
+
+
+def person_row(w, visible, accounts):
+    row = S.person(w)
+    row['telegram'] = S.telegram_link(accounts.get(w.id)) if w.id in visible else None
+    return row
 
 
 def finance_only(user, params):

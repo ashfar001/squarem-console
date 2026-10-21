@@ -48,12 +48,15 @@ def build_rows(user, kind, params, d_from, d_to, project_id):
     scoped = scoped_projects(user)
     scope = {'from': d_from.isoformat(), 'to': d_to.isoformat()}
     if kind == 'expenses':
-        qs = filter_expenses(Expense.objects.filter(project__in=scoped).select_related('project'), scope)
+        qs = filter_expenses(Expense.objects.filter(project__in=scoped).select_related('project', 'submitted_by'),
+                             scope)
         if project_id:
             qs = qs.filter(project_id=project_id)
-        header = ['id', 'project_code', 'project_name', 'date', 'category', 'vendor', 'description'] + _hdr('amount_paise')
+        header = (['id', 'project_code', 'project_name', 'date', 'category', 'vendor', 'description']
+                  + _hdr('amount_paise') + ['status', 'source', 'submitted_by'])
         rows = [[e.id, e.project.code, safe(e.project.name), e.date, e.category, safe(e.vendor), safe(e.description),
-                 e.amount_paise, rupees(e.amount_paise)] for e in qs]
+                 e.amount_paise, rupees(e.amount_paise), e.status, e.source,
+                 safe(e.submitted_by.name) if e.submitted_by else ''] for e in qs]
     elif kind == 'invoices':
         qs = filter_invoices(Invoice.objects.filter(project__in=scoped).select_related('project'), scope)
         if project_id:
