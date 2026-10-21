@@ -55,14 +55,13 @@ services:
   # In Coolify set the domain (https://your-domain) on THIS service, port 80.
   web:
     build:
-      context: ../../web
+      context: ../..
+      dockerfile: web/Dockerfile.coolify
     restart: unless-stopped
     depends_on:
       - app
     expose:
       - "80"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
 
 volumes:
   pgdata:
