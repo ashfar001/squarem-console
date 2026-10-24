@@ -10,7 +10,7 @@ class IsStaffRole(BasePermission):
 class IsAdminRole(BasePermission):
     def has_permission(self, request, view):
         u = request.user
-        return bool(u and u.is_authenticated and getattr(u, 'role', None) == 'admin')
+        return bool(u and u.is_authenticated and getattr(u, 'can_administer', False))
 
 
 class IsAdminOrStaffReadOnly(BasePermission):
@@ -22,4 +22,4 @@ class IsAdminOrStaffReadOnly(BasePermission):
             return False
         if request.method in SAFE_METHODS:
             return True
-        return u.role == 'admin'
+        return u.can_administer

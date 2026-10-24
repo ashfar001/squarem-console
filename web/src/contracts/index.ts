@@ -1,5 +1,5 @@
 export type Role='admin'|'manager'|'worker';
-export interface Person {id:string; name:string; role:Role; email:string; username:string; employeeId:string; designation:string; initials:string; color:string; enabled:boolean; avatar?:string;telegram?:PersonTelegram|null}
+export interface Person {id:string; name:string; role:Role; email:string; username:string; employeeId:string; designation:string; initials:string; color:string; enabled:boolean; canAdminister?:boolean; adminAccessEnabled?:boolean; adminAccessUntil?:string|null; avatar?:string;telegram?:PersonTelegram|null}
 export interface PersonTelegram {linked:boolean;username:string;lastSeenAt:string|null}
 export type TaskStatus='todo'|'in_progress'|'completed'|'blocked';
 export interface Task {id:string;projectId:string;name:string;status:TaskStatus;allocatedSeconds:number;assigneeId:string;dueDate:string}

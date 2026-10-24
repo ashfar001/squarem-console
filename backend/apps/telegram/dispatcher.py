@@ -319,7 +319,7 @@ def _group(client, msg):
     ctx = Ctx(client, chat_id, msg.get('from'), message=msg)
     sender = (msg.get('from') or {}).get('id')
     acc = services.account_for_chat(sender) if sender else None
-    if acc is None or acc.person.role != 'admin':
+    if acc is None or not acc.person.can_administer:
         return ctx.send('Only a linked SQUAREM admin can do this.')
     current = TelegramSetting.get('group_chat_id')
     if cmd == 'setgroup':

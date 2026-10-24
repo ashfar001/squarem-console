@@ -10,7 +10,7 @@ def _role(user):
 
 
 def scoped_projects(user):
-    if _role(user) == 'admin':
+    if getattr(user, 'can_administer', False):
         return Project.objects.all()
     if _role(user) == 'manager':
         return Project.objects.filter(managers=user)
@@ -18,7 +18,7 @@ def scoped_projects(user):
 
 
 def scoped_workers(user):
-    if _role(user) == 'admin':
+    if getattr(user, 'can_administer', False):
         return Worker.objects.all()
     if _role(user) == 'manager':
         return Worker.objects.filter(assignments__project__managers=user).distinct()

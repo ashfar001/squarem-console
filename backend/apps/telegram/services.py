@@ -212,6 +212,9 @@ def recipients_for_project(project, roles=('admin', 'manager')):
     q = Q()
     if 'admin' in roles:
         q |= Q(person__role='admin')
+        q |= (Q(person__role='manager', person__admin_access_enabled=True)
+              & (Q(person__admin_access_until__isnull=True)
+                 | Q(person__admin_access_until__gt=timezone.now())))
     if 'manager' in roles and project is not None:
         q |= Q(person__role='manager', person__managed_projects=project)
     if not q:

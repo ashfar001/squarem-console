@@ -95,6 +95,8 @@ def person(w):
         'id': sid(w.id), 'name': w.name, 'role': w.role, 'email': w.email or '', 'username': w.username,
         'employeeId': w.employee_id or '', 'designation': w.designation or '', 'initials': initials(w.name),
         'color': w.color or '', 'enabled': bool(w.is_active), 'avatar': avatar,
+        'canAdminister': w.can_administer, 'adminAccessEnabled': w.admin_access_enabled,
+        'adminAccessUntil': iso(w.admin_access_until),
     }
 
 

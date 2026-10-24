@@ -11,7 +11,7 @@ export function statusTone(status:VisitStatus|ApprovalStatus){return status==='a
 /** Admins decide everything; managers decide for projects they manage; nobody decides their own submission; workers never decide. */
 export function canDecide(user:Person,project:Pick<Project,'managerIds'>|undefined,submitterId:string){
  if(user.role==='worker'||user.id===submitterId)return false;
- if(user.role==='admin')return true;
+ if((user.role==='admin'||!!user.canAdminister))return true;
  return !!project&&project.managerIds.includes(user.id);
 }
 export const canDecideExpense=(user:Person,projects:Project[],expense:Expense)=>expense.status==='pending'&&canDecide(user,projects.find(p=>p.id===expense.projectId),expense.submittedBy);
@@ -72,13 +72,13 @@ export function telegramSummary(t:PersonTelegram|null|undefined){
 /** Mirror of the server rule: admins for everyone, managers for workers on their projects. */
 export function canManageTelegram(user:Person,person:Person,projects:Project[]){
  if(!person.enabled)return false;
- if(user.role==='admin')return true;
+ if((user.role==='admin'||!!user.canAdminister))return true;
  if(user.role!=='manager')return false;
  return person.role==='worker'&&projects.some(p=>p.managerIds.includes(user.id)&&p.memberIds.includes(person.id));
 }
 /** People page rows: admins see everyone; managers (read-only) see the workers on the projects they manage. */
 export function peopleFor(user:Person,people:Person[],projects:Project[]){
- if(user.role==='admin')return people;
+ if((user.role==='admin'||!!user.canAdminister))return people;
  if(user.role!=='manager')return [];
  const mine=projects.filter(p=>p.managerIds.includes(user.id));
  return people.filter(p=>p.role==='worker'&&mine.some(pr=>pr.memberIds.includes(p.id)));

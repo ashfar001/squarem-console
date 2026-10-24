@@ -225,6 +225,10 @@ class TaskDetailView(AppView):
 class PeopleView(AdminView):
     def post(self, request):
         cleaned = validate_person(body(request))
+        if cleaned.get('role') == 'admin' and request.user.role != 'admin':
+            return Response({'detail': 'Only administrators can create administrators.'}, status=403)
+        if cleaned.get('admin_access_enabled') and request.user.role != 'admin':
+            return Response({'detail': 'Only administrators can grant admin access.'}, status=403)
         password, pin = cleaned.pop('password', None), cleaned.pop('pin', None)
         auto = not cleaned.get('employee_id')
         for _ in range(5):
@@ -258,10 +262,14 @@ class PersonDetailView(AdminView):
         if w is None:
             raise Http404
         cleaned = validate_person(body(request), instance=w)
+        if request.user.role != 'admin' and w.role == 'admin':
+            return Response({'detail': 'Only administrators can edit administrator accounts.'}, status=403)
         if cleaned.get('is_active') is False and w.pk == request.user.pk:
             raise Conflict('You cannot disable your own account.')
+        if ('admin_access_enabled' in cleaned or 'admin_access_until' in cleaned) and request.user.role != 'admin':
+            return Response({'detail': 'Only administrators can change admin access.'}, status=403)
         password, pin = cleaned.pop('password', None), cleaned.pop('pin', None)
-        before = snapshot(w, self.FIELDS)
+        before = snapshot(w, self.FIELDS + ('admin_access_enabled', 'admin_access_until'))
         with transaction.atomic():
             for k, v in cleaned.items():
                 setattr(w, k, v)
@@ -271,7 +279,7 @@ class PersonDetailView(AdminView):
                 w.set_pin(pin)
             w.save()
             extra = ('; password reset' if password else '') + ('; PIN reset' if pin else '')
-            audit(request.user, 'update', w, diff_summary(f'Person {w.username}', before, snapshot(w, self.FIELDS))
+            audit(request.user, 'update', w, diff_summary(f'Person {w.username}', before, snapshot(w, self.FIELDS + ('admin_access_enabled', 'admin_access_until')))
                   + extra)
         return Response(S.person(w))
 

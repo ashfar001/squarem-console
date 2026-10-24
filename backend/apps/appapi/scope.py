@@ -9,7 +9,7 @@ from apps.tracking.models import DailyReport
 
 
 def is_admin(user):
-    return getattr(user, 'role', None) == 'admin'
+    return getattr(user, 'can_administer', False)
 
 
 def projects_qs(user):

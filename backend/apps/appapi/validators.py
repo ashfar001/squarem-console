@@ -5,6 +5,7 @@ import re
 from datetime import datetime
 
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.accounts.models import Worker
 from apps.finance.models import MAX_PAISE, WorkerRate
@@ -172,7 +173,7 @@ def validate_project(data, user, instance=None, visible_people=None):
     people = {w.id: w.role for w in Worker.objects.filter(id__in=set(manager_ids) | set(member_ids))}
     if any(people.get(i) != 'manager' for i in manager_ids):
         e.add('managerIds', 'Choose a valid project manager.')
-    if any(people.get(i) != 'worker' for i in member_ids):
+    if any(people.get(i) not in ('worker', 'manager') for i in member_ids):
         e.add('memberIds', 'Choose valid team members.')
     elif visible_people is not None and any(i not in visible_people for i in member_ids):
         e.add('memberIds', 'Choose valid team members.')
@@ -296,6 +297,24 @@ def validate_person(data, instance=None):
             e.add('enabled', 'Must be true or false.')
         out['is_active'] = bool(enabled)
 
+    if creating or 'adminAccessEnabled' in data:
+        enabled = data.get('adminAccessEnabled', False)
+        if not isinstance(enabled, bool) or (enabled and role != 'manager'):
+            e.add('adminAccessEnabled', 'Only managers can receive delegated admin access.')
+        else:
+            out['admin_access_enabled'] = enabled
+    if creating or 'adminAccessUntil' in data:
+        value = data.get('adminAccessUntil')
+        if value:
+            from django.utils.dateparse import parse_datetime
+            expiry = parse_datetime(value) if isinstance(value, str) else None
+            if expiry is None or timezone.is_naive(expiry) or expiry <= timezone.now():
+                e.add('adminAccessUntil', 'Choose a future date and time.')
+            else:
+                out['admin_access_until'] = expiry
+        else:
+            out['admin_access_until'] = None
+
     password, pin = data.get('password'), data.get('pin')
     staff = role in ('admin', 'manager')
     if password not in (None, ''):
@@ -308,8 +327,8 @@ def validate_person(data, instance=None):
     elif creating and staff:
         e.add('password', 'A password is required for admins and managers.')
     if pin not in (None, ''):
-        if staff:
-            e.add('pin', 'Only workers have a PIN.')
+        if role == 'admin':
+            e.add('pin', 'Only workers and managers have a PIN.')
         elif not isinstance(pin, str) or not PIN_RE.match(pin):
             e.add('pin', 'PIN must be 4 to 8 digits.')
         else:
@@ -331,8 +350,8 @@ def validate_rate(data):
         worker = None
     else:
         worker = Worker.objects.filter(pk=pid if pid > 0 else 0).first()
-        if worker is None or worker.role != 'worker':
-            e.add('personId', 'Rates can only be set for workers.')
+        if worker is None or worker.role not in ('worker', 'manager'):
+            e.add('personId', 'Rates can only be set for workers or managers.')
     hourly = paise(data, 'hourlyPaise', e)
     if 'hourlyPaise' in e:
         e['hourlyPaise'] = 'Enter an hourly rate greater than zero.'

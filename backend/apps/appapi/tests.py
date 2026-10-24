@@ -132,6 +132,44 @@ class PermissionTest(AppBase):
         self.assertEqual(settings.REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']['app'], '600/min')
 
 
+class DelegatedAdministrationTest(AppBase):
+    def test_manager_pin_and_project_work(self):
+        self.mgr.employee_id = 'MGR001'
+        self.mgr.set_pin('2468')
+        self.mgr.save()
+        device = Device.objects.create(device_id='manager-pc', pc_name='Manager PC', status='approved')
+        login = APIClient().post('/agent/login', {'employee_id': self.mgr.employee_id, 'pin': '2468',
+                                                  'device_id': device.device_id}, format='json')
+        self.assertEqual(login.status_code, 200, login.content)
+        project = self.boot()['projects'][0]
+        project['client'] = 'Client'
+        project['memberIds'] = list(set(project['memberIds'] + [str(self.mgr.id)]))
+        project['allocations'][str(self.mgr.id)] = 3600
+        result = self.ca.put(f'/api/app/projects/{self.p1.id}', project, format='json')
+        self.assertEqual(result.status_code, 200, result.content)
+        agent = APIClient()
+        agent.credentials(HTTP_AUTHORIZATION='Bearer ' + login.json()['token'])
+        self.assertTrue(any(p['id'] == str(self.p1.id) for p in agent.get('/agent/my-projects').json()))
+
+    def test_only_permanent_admin_grants_and_expiry_revokes(self):
+        url = f'/api/app/people/{self.mgr.id}'
+        self.assertEqual(self.cm.patch(url, {'adminAccessEnabled': True}, format='json').status_code, 403)
+        grant = self.ca.patch(url, {'adminAccessEnabled': True,
+                                    'adminAccessUntil': (timezone.now() + timedelta(days=1)).isoformat()}, format='json')
+        self.assertEqual(grant.status_code, 200, grant.content)
+        self.assertTrue(grant.json()['canAdminister'])
+        self.assertEqual(self.cm.get('/api/app/bootstrap').status_code, 200)
+        self.assertEqual(self.cm.post('/api/app/rates', {}, format='json').status_code, 400)
+        self.assertEqual(self.cm.patch(f'/api/app/people/{self.admin.id}', {'name': 'Changed'}, format='json').status_code, 403)
+        self.assertEqual(self.cm.post('/api/app/people', {'name':'New Admin','email':'new@example.com',
+            'username':'newadmin','role':'admin','password':'longpassword'}, format='json').status_code, 403)
+        self.assertEqual(self.cm.post('/api/workers/', {'username':'rawadmin','name':'Raw Admin','role':'admin'}, format='json').status_code, 400)
+        self.mgr.admin_access_until = timezone.now() - timedelta(seconds=1)
+        self.mgr.save(update_fields=['admin_access_until'])
+        self.assertEqual(self.cm.post('/api/app/rates', {}, format='json').status_code, 403)
+        self.assertFalse(self.cm.get('/api/app/bootstrap').json()['user']['canAdminister'])
+
+
 # ---------------------------------------------------------------- bootstrap
 
 class PopulateMixin:
@@ -361,7 +399,7 @@ class ProjectWriteTest(AppBase):
 
     def test_validation(self):
         cases = [({'code': 'p1'}, 'code'), ({'name': ''}, 'name'), ({'managerIds': []}, 'managerIds'),
-                 ({'managerIds': [str(self.w1.id)]}, 'managerIds'), ({'memberIds': [str(self.mgr.id)]}, 'memberIds'),
+                 ({'managerIds': [str(self.w1.id)]}, 'managerIds'), ({'memberIds': [str(self.admin.id)]}, 'memberIds'),
                  ({'dueDate': today(-1)}, 'dueDate'), ({'folders': ['A', 'a']}, 'folders'), ({'folders': [' ']}, 'folders'),
                  ({'allocations': {str(self.w2.id): 60}}, 'allocations'), ({'allocatedSeconds': -1}, 'allocatedSeconds'),
                  ({'budgetPaise': -5}, 'budgetPaise'), ({'exhaustionPolicy': 'allow'}, 'exhaustionPolicy'),
@@ -482,9 +520,9 @@ class RateDeviceTest(AppBase):
         self.assert_400(self.ca.post('/api/app/rates', body, format='json'), 'effectiveDate')
         self.assert_400(self.ca.post('/api/app/rates', {**body, 'effectiveDate': today(1), 'hourlyPaise': 0},
                                      format='json'), 'hourlyPaise')
-        self.assert_400(self.ca.post('/api/app/rates', {**body, 'personId': str(self.mgr.id)}, format='json'),
-                        'personId')
-        self.assertEqual(self.audits('WorkerRate'), 1)
+        self.assertEqual(self.ca.post('/api/app/rates', {**body, 'personId': str(self.mgr.id)},
+                                      format='json').status_code, 201)
+        self.assertEqual(self.audits('WorkerRate'), 2)
 
     def test_devices(self):
         d = Device.objects.create(device_id='x', pc_name='PC')

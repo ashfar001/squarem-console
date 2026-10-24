@@ -10,7 +10,7 @@ ADMIN_ONLY_KEYS = ('labour_by_worker', 'missing_rate_workers', 'hourly_paise', '
 
 
 def is_admin(user) -> bool:
-    return getattr(user, 'role', None) == 'admin'
+    return getattr(user, 'can_administer', False)
 
 
 def scoped_project_or_404(user, project_id):

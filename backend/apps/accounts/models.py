@@ -27,6 +27,8 @@ class Worker(AbstractUser):
     name = models.CharField(max_length=150)
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.WORKER)
     pin_hash = models.CharField(max_length=128, blank=True)
+    admin_access_enabled = models.BooleanField(default=False)
+    admin_access_until = models.DateTimeField(null=True, blank=True)
     designation = models.CharField(max_length=120, blank=True)
     color = models.CharField(max_length=9, blank=True)
     # A FileField restricted to image extensions (Pillow is not a dependency); <= 1 MB.
@@ -46,6 +48,14 @@ class Worker(AbstractUser):
     def check_pin(self, pin: str) -> bool:
         from django.contrib.auth.hashers import check_password
         return bool(self.pin_hash) and check_password(pin, self.pin_hash)
+
+    @property
+    def can_administer(self) -> bool:
+        from django.utils import timezone
+        return self.role == self.Role.ADMIN or (
+            self.role == self.Role.MANAGER and self.is_active and self.admin_access_enabled
+            and (self.admin_access_until is None or self.admin_access_until > timezone.now())
+        )
 
     @property
     def is_staff_role(self) -> bool:

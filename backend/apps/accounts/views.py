@@ -59,8 +59,11 @@ class AgentLoginView(APIView):
             return Response({'detail': 'Unknown device'}, status=403)
         if device.status != Device.Status.APPROVED:
             return Response({'detail': 'Device not approved'}, status=403)
+        employee_id = d.get('employee_id')
+        if not isinstance(employee_id, str) or not employee_id.strip():
+            return Response({'detail': 'Invalid credentials'}, status=401)
         try:
-            w = Worker.objects.get(employee_id=d.get('employee_id'), is_active=True)
+            w = Worker.objects.get(employee_id=employee_id.strip(), is_active=True)
         except Worker.DoesNotExist:
             return Response({'detail': 'Invalid credentials'}, status=401)
         if not w.check_pin(str(d.get('pin', ''))):

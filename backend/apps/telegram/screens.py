@@ -34,7 +34,7 @@ def is_manager(person):
 
 
 def is_admin(person):
-    return getattr(person, 'role', None) == 'admin'
+    return getattr(person, 'can_administer', False)
 
 
 def _day_start(d):

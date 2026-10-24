@@ -28,7 +28,8 @@ def iso(dt):
 
 class TelegramStoryEndToEnd(BotBase):
     def deliver(self):
-        """What the scheduler does every 10 s: send the due outbox rows through the (fake) client."""
+        """Advance queued notices in this story regardless of the wall clock's quiet hours."""
+        TelegramOutbox.objects.filter(sent_at__isnull=True).update(next_attempt_at=timezone.now() - timedelta(seconds=1))
         return sender.send_due()
 
     def boot(self, user):

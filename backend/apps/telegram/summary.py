@@ -52,7 +52,7 @@ def overdue_paise(projects, today):
 
 def open_alerts(person, projects):
     qs = Alert.objects.filter(acknowledged=False)
-    if person.role == 'admin':
+    if person.can_administer:
         return qs.count()
     return qs.filter(project__in=projects).count()
 
