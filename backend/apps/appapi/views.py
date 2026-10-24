@@ -258,7 +258,7 @@ class PersonDetailView(AdminView):
     FIELDS = ('name', 'email', 'designation', 'color', 'is_active')
 
     def patch(self, request, pk):
-        w = Worker.objects.filter(pk=pk).first()
+        w = Worker.objects.filter(pk=pk, archived_at__isnull=True).first()
         if w is None:
             raise Http404
         cleaned = validate_person(body(request), instance=w)
@@ -282,6 +282,24 @@ class PersonDetailView(AdminView):
             audit(request.user, 'update', w, diff_summary(f'Person {w.username}', before, snapshot(w, self.FIELDS + ('admin_access_enabled', 'admin_access_until')))
                   + extra)
         return Response(S.person(w))
+
+    def delete(self, request, pk):
+        w = Worker.objects.filter(pk=pk, archived_at__isnull=True).first()
+        if w is None:
+            raise Http404
+        if w.pk == request.user.pk or w.role == Worker.Role.ADMIN:
+            raise Conflict('Administrator accounts cannot be removed from the team.')
+        with transaction.atomic():
+            w.is_active = False
+            w.archived_at = timezone.now()
+            w.admin_access_enabled = False
+            w.admin_access_until = None
+            w.save(update_fields=['is_active', 'archived_at', 'admin_access_enabled', 'admin_access_until'])
+            w.agent_tokens.all().delete()
+            w.staff_tokens.all().delete()
+            w.devices.update(status=Device.Status.BLOCKED)
+            audit(request.user, 'update', w, f'Person {w.username} removed from team; history retained')
+        return Response(status=204)
 
 
 # ---- rates (admin) ----

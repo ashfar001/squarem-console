@@ -29,6 +29,7 @@ class Worker(AbstractUser):
     pin_hash = models.CharField(max_length=128, blank=True)
     admin_access_enabled = models.BooleanField(default=False)
     admin_access_until = models.DateTimeField(null=True, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
     designation = models.CharField(max_length=120, blank=True)
     color = models.CharField(max_length=9, blank=True)
     # A FileField restricted to image extensions (Pillow is not a dependency); <= 1 MB.

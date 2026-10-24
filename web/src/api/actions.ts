@@ -11,6 +11,7 @@ export const updateTask=(id:Id,change:Partial<Pick<Task,'status'|'allocatedSecon
 // people, rates, devices
 export const createPerson=(person:PersonInput)=>post<Person>(`${base}/people`,person);
 export const updatePerson=(id:Id,change:PersonPatch)=>patch<Person>(`${base}/people/${id}`,change);
+export const removePerson=(id:Id)=>del<void>(`${base}/people/${id}`);
 export const createRate=(rate:{personId:Id;effectiveDate:string;hourlyPaise:number})=>post<CostRate>(`${base}/rates`,rate);
 export const setDeviceStatus=(id:Id,status:'approved'|'blocked')=>patch<Device>(`${base}/devices/${id}`,{status});
 // alerts

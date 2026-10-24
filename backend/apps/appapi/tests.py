@@ -511,6 +511,25 @@ class PeopleWriteTest(AppBase):
         self.assertEqual(self.ca.patch('/api/app/people/9999', {}, format='json').status_code, 404)
 
 
+    def test_remove_member_retains_history_and_revokes_access(self):
+        worker = self.w1
+        rate = WorkerRate.objects.create(worker=worker, effective_from=timezone.localdate(), hourly_paise=25000)
+        device = Device.objects.create(worker=worker, device_id='remove-test', pc_name='Worker PC', status='approved')
+        self.assertEqual(self.cm.delete(f'/api/app/people/{worker.pk}').status_code, 403)
+        self.assertEqual(self.ca.delete(f'/api/app/people/{self.admin.pk}').status_code, 409)
+        response = self.ca.delete(f'/api/app/people/{worker.pk}')
+        self.assertEqual(response.status_code, 204, response.content)
+        worker.refresh_from_db()
+        device.refresh_from_db()
+        self.assertFalse(worker.is_active)
+        self.assertIsNotNone(worker.archived_at)
+        self.assertEqual(device.status, 'blocked')
+        self.assertTrue(WorkerRate.objects.filter(pk=rate.pk, worker=worker).exists())
+        self.assertNotIn(str(worker.pk), [p['id'] for p in self.ca.get('/api/app/bootstrap').json()['people']])
+        self.assertEqual(self.ca.delete(f'/api/app/people/{worker.pk}').status_code, 404)
+
+
+
 class RateDeviceTest(AppBase):
     def test_rates(self):
         body = {'personId': str(self.w1.id), 'effectiveDate': today(), 'hourlyPaise': 50_000}

@@ -18,12 +18,12 @@ def projects_qs(user):
 
 def people_qs(user):
     if is_admin(user):
-        return Worker.objects.all()
+        return Worker.objects.filter(archived_at__isnull=True)
     if getattr(user, 'role', None) != 'manager':
         return Worker.objects.none()
     managers = Worker.objects.filter(managed_projects__in=scoped_projects(user)).values('id')
     return (Worker.objects.filter(Q(id__in=scoped_workers(user).values('id')) | Q(id__in=managers) | Q(id=user.id))
-            .exclude(role='admin'))
+            .exclude(role='admin').filter(archived_at__isnull=True))
 
 
 def alerts_qs(user):
