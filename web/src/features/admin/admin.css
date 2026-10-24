@@ -1,2 +1,24 @@
 .admin-person{display:flex;gap:12px;align-items:center}.admin-person strong{display:block;font-weight:600}.admin-person small,.admin-muted{display:block;color:var(--muted);font-size:12px;margin-top:4px}.admin-form{display:grid;gap:18px}.admin-form label{display:grid;gap:7px;font-size:13px;font-weight:600}.admin-form input,.admin-form select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink)}.admin-inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.admin-note{padding:14px 18px;border-radius:8px;background:var(--subtle);font-size:13px;line-height:1.6;margin-bottom:20px}.admin-note.warning{background:#fff4db;color:#8a5d0d}.admin-notice{padding:12px 16px;margin-bottom:18px;background:#e7f5ed;color:#236745;border-radius:8px;font-size:13px}.admin-tabline{display:flex;gap:20px;border-bottom:1px solid var(--line);padding:0 20px;margin-bottom:0}.admin-tabline button{background:none;border:0;padding:17px 0;color:var(--muted);cursor:pointer;font-weight:500}.admin-tabline button.active{color:var(--ink);border-bottom:2px solid var(--green)}.admin-actions{display:flex;gap:5px;justify-content:flex-end}.admin-device{width:36px;height:36px;border-radius:8px;background:var(--subtle);display:grid;place-items:center;color:var(--muted)}.admin-metrics{margin-bottom:24px}.admin-table-heading{padding:20px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}.admin-table-heading h2{font-size:15px;margin:0}.admin-required{color:#bd682a}.admin-pin{font-size:32px;letter-spacing:6px;text-align:center;background:var(--subtle);padding:20px;border-radius:8px}.admin-self{font-size:11px;color:var(--muted);margin-left:5px}.admin-empty-pad{padding:25px}@media(max-width:650px){.admin-actions .btn{font-size:11px;padding:7px}.admin-tabline{gap:14px}.admin-table-heading{padding:16px}}
 .tg-panel{padding:22px;margin-bottom:20px}.tg-panel h2{margin:0 0 10px;font-size:15px}.tg-panel p{line-height:1.6;margin:0 0 12px}.tg-metrics{margin-bottom:20px}.tg-muted{color:var(--muted);font-size:12px}.tg-env{margin:0 0 12px;padding-left:18px;line-height:1.9}.tg-env code,.tg-code-box code{background:var(--subtle);padding:2px 6px;border-radius:5px}.tg-outbox{display:flex;gap:28px;margin-bottom:12px}.tg-outbox div{display:grid;gap:2px}.tg-outbox strong{font-size:24px}.tg-outbox span{color:var(--muted);font-size:12px}.tg-bad strong{color:#a76565}.tg-ok{color:#236745}[data-theme=dark] .tg-ok{color:#a9d1b8}.tg-code-box{display:grid;gap:14px}.tg-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.tg-code{font-size:28px;letter-spacing:5px;font-weight:650;padding:10px 16px!important}.tg-link{overflow-wrap:anywhere;flex:1 1 200px;color:var(--ink)}.tg-cell{display:grid;gap:6px;justify-items:start}.tg-cell small{margin:0!important}
+
+/* Keep the team roster readable when access controls add more actions. */
+.admin-people-table{table-layout:fixed;min-width:1100px}
+.admin-people-table th:nth-child(1){width:23%}
+.admin-people-table th:nth-child(2){width:17%}
+.admin-people-table th:nth-child(3){width:9%}
+.admin-people-table th:nth-child(4){width:9%}
+.admin-people-table th:nth-child(5){width:21%}
+.admin-people-table th:nth-child(6){width:21%}
+.admin-people-table td{vertical-align:middle;overflow-wrap:anywhere}
+.admin-people-table .admin-person{min-width:0}
+.admin-people-table .admin-person>div:last-child{min-width:0}
+.admin-people-table .tg-cell{min-width:0}
+.admin-people-table .tg-cell small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-people-table .admin-actions{display:flex;align-items:flex-start;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.admin-more{min-width:62px;text-align:right}
+.admin-more summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;min-height:31px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-weight:600;white-space:nowrap}
+.admin-more summary::-webkit-details-marker{display:none}
+.admin-more summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.admin-action-menu{display:grid;gap:3px;min-width:145px;margin-top:8px;padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--panel);box-shadow:0 8px 22px #00000012;text-align:left}
+.admin-action-menu .btn{justify-content:flex-start;width:100%;white-space:nowrap}
+@media(max-width:650px){.admin-people-table{min-width:1100px}}
