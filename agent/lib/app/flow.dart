@@ -133,6 +133,14 @@ class FlowCoordinator {
     });
   }
 
+  /// The worker pressed the hide button: tuck the bar away until they rest
+  /// the cursor on the top strip.
+  Future<void> collapseBar() async {
+    if (_screen != FlowScreen.bar) return;
+    _hide.collapseNow();
+    await _window.setBarCollapsed(true);
+  }
+
   void _stopBarWatch() {
     _barTimer?.cancel();
     _barTimer = null;

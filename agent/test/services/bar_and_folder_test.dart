@@ -69,11 +69,31 @@ void main() {
         isFalse,
       );
 
+      // Resting on the strip for a moment slides it out.
       expect(
         logic.update(cursor: const Offset(600, 2), bar: bar, now: at(7)),
+        isFalse,
+      );
+      expect(
+        logic.update(cursor: const Offset(600, 2), bar: bar, now: at(8)),
         isTrue,
       );
       expect(logic.collapsed, isFalse);
+    });
+
+    test('brushing past the strip does not pop the bar back out', () {
+      logic.collapseNow();
+      expect(
+        logic.update(cursor: const Offset(600, 2), bar: bar, now: at(1)),
+        isFalse,
+      );
+      // Cursor leaves before the dwell time; the timer starts over.
+      logic.update(cursor: const Offset(600, 300), bar: bar, now: at(1));
+      expect(
+        logic.update(cursor: const Offset(600, 2), bar: bar, now: at(2)),
+        isFalse,
+      );
+      expect(logic.collapsed, isTrue);
     });
   });
 

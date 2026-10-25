@@ -120,7 +120,8 @@ class DesktopWindowService implements WindowService {
     await windowManager.setSkipTaskbar(!taskbar);
     await windowManager.setAlwaysOnTop(true);
     await windowManager.show();
-    await windowManager.focus();
+    // The timer bar must never steal focus from the app being worked in.
+    if (taskbar) await windowManager.focus();
   }
 
   @override

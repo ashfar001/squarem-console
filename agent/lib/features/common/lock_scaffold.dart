@@ -44,10 +44,14 @@ class LockScaffold extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.crop_square_rounded,
-                    color: AppColors.primary,
-                    size: 28,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.asset(
+                      'assets/logo.png',
+                      width: 28,
+                      height: 28,
+                      filterQuality: FilterQuality.medium,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Text(
