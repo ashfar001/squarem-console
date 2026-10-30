@@ -12,6 +12,7 @@
 .admin-people-table td{vertical-align:middle;overflow-wrap:anywhere}
 .admin-people-table .admin-person{min-width:0}
 .admin-people-table .admin-person>div:last-child{min-width:0}
+.admin-people-table .admin-username{color:var(--ink);font-weight:500}
 .admin-people-table .tg-cell{min-width:0}
 .admin-people-table .tg-cell small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .admin-people-table .admin-actions{display:flex;align-items:flex-start;justify-content:flex-end;gap:8px;flex-wrap:wrap}
