@@ -141,8 +141,10 @@ class AgentHooksTest(TestCase):
         self.login()
         p2 = Project.objects.create(code='P2', name='P2')
         Assignment.objects.create(project=p2, worker=self.w)
-        self.start('s1', '2026-10-17T05:00:00Z')
-        self.start('s2', '2026-10-17T09:00:00Z', project=p2)
+        s1 = self.start('s1', '2026-10-17T05:00:00Z')
+        self.c.post(f'/agent/sessions/{s1}/stop', {'ended_at': '2026-10-17T08:00:00Z', 'unclean': False}, format='json')
+        s2 = self.start('s2', '2026-10-17T09:00:00Z', project=p2)
+        self.c.post(f'/agent/sessions/{s2}/stop', {'ended_at': '2026-10-17T10:00:00Z', 'unclean': False}, format='json')
         self.start('s3', '2026-10-18T09:00:00Z')  # next day: ignored
         self.report('r1')
         self.assertEqual(DailyReport.objects.get(client_id='r1').project, p2)

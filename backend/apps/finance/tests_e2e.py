@@ -224,9 +224,15 @@ class FinanceAcceptanceE2ETest(TestCase):
         # 2. heartbeats through the agent API (one session per worker-project-day), plus a break
         agents = {w: self.agent(w) for w in ('w1', 'w2', 'w3')}
         sessions = {}
-        for n, (w, p, start, active, idle, ot) in enumerate(HEARTBEATS):
+        previous = {}
+        for n, (w, p, start, active, idle, ot) in sorted(enumerate(HEARTBEATS), key=lambda row: row[1][2]):
             skey = (w, p, start.date())
             if skey not in sessions:
+                if w in previous:
+                    old_sid, old_end = previous[w]
+                    self.ok(agents[w].post(f'/agent/sessions/{old_sid}/stop', {
+                        'ended_at': old_end.isoformat() + 'Z', 'unclean': False,
+                    }, format='json'))
                 r = self.ok(agents[w].post('/agent/sessions/start', {
                     'client_id': f's-{w}-{start.date()}', 'project_id': pid[p], 'kind': 'normal',
                     'started_at': start.replace(hour=8).isoformat() + 'Z'}, format='json'))
@@ -238,6 +244,7 @@ class FinanceAcceptanceE2ETest(TestCase):
                 'client_id': f'hb-{n}', 'session_id': sessions[skey], 'from': start.isoformat() + 'Z',
                 'to': (start + timedelta(seconds=max(active + idle, ot, 60))).isoformat() + 'Z',
                 'active_secs': active, 'idle_secs': idle, 'apps': apps}], format='json'))
+            previous[w] = (sessions[skey], start + timedelta(seconds=max(active + idle, ot, 60)))
         self.ok(agents['w1'].post('/agent/events', [{'client_id': 'brk', 'type': 'break_end',
                                                      'at': '2026-10-01T13:00:00Z', 'data': {'secs': 1800}}],
                                   format='json'))

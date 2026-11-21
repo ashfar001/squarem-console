@@ -5,7 +5,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Device
 from apps.projects.models import Assignment, Project, Task
 from apps.accounts.models import Worker
-from apps.tracking.models import Heartbeat
+from apps.tracking.models import Heartbeat, WorkSession
 
 
 class AgentFlowTest(TestCase):
@@ -29,6 +29,45 @@ class AgentFlowTest(TestCase):
 
     def test_unapproved_device_blocked(self):
         self.assertEqual(self.login(approve=False).status_code, 403)
+
+    def test_same_employee_cannot_start_on_two_devices(self):
+        self.assertEqual(self.login().status_code, 200)
+        Device.objects.create(device_id='d2', pc_name='Second PC', status='approved')
+        second = APIClient()
+        login = second.post('/agent/login', {
+            'employee_id': 'EMP001', 'pin': '1234', 'device_id': 'd2',
+        }, format='json')
+        self.assertEqual(login.status_code, 200)
+        second.credentials(HTTP_AUTHORIZATION='Bearer ' + login.json()['token'])
+        first_start = {'client_id': 'first-pc', 'project_id': self.p.id, 'task_id': self.t.id,
+                       'started_at': '2026-10-17T05:00:00Z'}
+        second_start = {**first_start, 'client_id': 'second-pc'}
+        first = self.c.post('/agent/sessions/start', first_start, format='json')
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(self.c.post('/agent/sessions/start', first_start, format='json').json(), first.json())
+        self.assertEqual(second.post('/agent/sessions/start', first_start, format='json').status_code, 409)
+        blocked = second.post('/agent/sessions/start', second_start, format='json')
+        self.assertEqual(blocked.status_code, 409)
+        self.assertIn('already working', blocked.json()['detail'])
+        self.assertEqual(WorkSession.objects.filter(worker=self.w).count(), 1)
+
+        other = Worker.objects.create(username='e2', name='Another worker', employee_id='EMP002')
+        other.set_pin('5678'); other.save()
+        Assignment.objects.create(project=self.p, worker=other, allocated_hours=1)
+        other_pc = APIClient()
+        other_login = other_pc.post('/agent/login', {
+            'employee_id': 'EMP002', 'pin': '5678', 'device_id': 'd2',
+        }, format='json')
+        other_pc.credentials(HTTP_AUTHORIZATION='Bearer ' + other_login.json()['token'])
+        self.assertEqual(other_pc.post('/agent/sessions/start', {
+            **second_start, 'client_id': 'other-worker',
+        }, format='json').status_code, 200)
+
+        sid = first.json()['session_id']
+        self.assertEqual(self.c.post(f'/agent/sessions/{sid}/stop', {
+            'ended_at': '2026-10-17T06:00:00Z', 'unclean': False,
+        }, format='json').status_code, 200)
+        self.assertEqual(second.post('/agent/sessions/start', second_start, format='json').status_code, 200)
 
     def test_full_flow(self):
         self.assertEqual(self.login().status_code, 200)

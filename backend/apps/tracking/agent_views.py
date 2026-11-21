@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework import status
 from rest_framework.views import APIView
 
 from apps.accounts.auth import AgentTokenAuthentication
@@ -16,6 +17,7 @@ from apps.alerts.models import Alert
 from apps.alerts.services import safe_raise_alert
 from apps.projects.models import Assignment, Project, Task
 from apps.projects.usage import project_used_seconds, used_seconds
+from apps.accounts.models import Worker
 
 from .models import AgentEvent, DailyReport, Heartbeat, WorkSession
 
@@ -50,17 +52,31 @@ class MyProjectsView(AgentView):
 
 
 class StartSessionView(AgentView):
+    @transaction.atomic
     def post(self, request):
         d = request.data
-        s, _ = WorkSession.objects.get_or_create(
+        # Lock the employee row, not the current sessions: when there are no
+        # sessions yet, a row lock on that table would not serialize two PCs.
+        Worker.objects.select_for_update().get(pk=request.user.pk)
+        device = getattr(request, 'agent_device', None)
+        device_id = device.pk if device else None
+        existing = WorkSession.objects.filter(client_id=d['client_id']).first()
+        if existing is not None:
+            if existing.worker_id != request.user.pk or existing.device_id != device_id:
+                return Response({'detail': 'Session ID already belongs to another device.'}, status=status.HTTP_409_CONFLICT)
+            return Response({'session_id': str(existing.id)})
+        if WorkSession.objects.filter(worker=request.user, ended_at__isnull=True).exists():
+            return Response(
+                {'detail': 'This employee is already working on another session. End that work before starting here.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+        s = WorkSession.objects.create(
             client_id=d['client_id'],
-            defaults=dict(
-                worker=request.user,
-                project_id=d['project_id'],
-                task_id=d.get('task_id') or None,
-                device=getattr(request, 'agent_device', None),
-                started_at=parse_datetime(d['started_at']),
-            ),
+            worker=request.user,
+            project_id=d['project_id'],
+            task_id=d.get('task_id') or None,
+            device=device,
+            started_at=parse_datetime(d['started_at']),
         )
         return Response({'session_id': str(s.id)})
 
