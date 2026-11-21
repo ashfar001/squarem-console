@@ -400,7 +400,9 @@ def decide_expense(expense, actor, approve, reason=''):
     `apps.telegram.notify.on_decision('expense', expense)` to tell the submitter, when that module exists."""
     check_decider(actor, expense.project, expense.submitted_by_id)
     with transaction.atomic():
-        e = (Expense.objects.select_for_update().select_related('project', 'decided_by', 'submitted_by')
+        # PostgreSQL cannot FOR UPDATE the nullable side of an outer join. Keep
+        # nullable people relations lazy while locking the expense row.
+        e = (Expense.objects.select_for_update().select_related('project')
              .get(pk=expense.pk))
         if e.status != Expense.Status.PENDING:
             return Decision(e, already=True)

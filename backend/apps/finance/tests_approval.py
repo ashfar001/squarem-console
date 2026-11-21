@@ -6,6 +6,7 @@ from datetime import timedelta
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.finance.models import AuditLog, Expense
@@ -101,6 +102,15 @@ class TotalsTest(ApprovalBase):
 
 
 class DecideTest(ApprovalBase):
+    def test_approval_lock_query_does_not_join_nullable_people(self):
+        e = self.exp()
+        with CaptureQueriesContext(connection) as captured:
+            decide_expense(e, self.admin, True)
+        locked_reads = [q['sql'] for q in captured if 'FROM "finance_expense"' in q['sql']
+                        and 'SELECT' in q['sql'] and 'LIMIT 21' in q['sql']]
+        self.assertTrue(locked_reads)
+        self.assertTrue(all('LEFT OUTER JOIN' not in sql for sql in locked_reads))
+
     def test_matrix(self):
         cases = [(self.admin, None), (self.mgr, None), (self.mgr2, 404), (self.w2, 403), (self.w1, 403)]
         for actor, err in cases:
